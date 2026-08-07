@@ -1,0 +1,13 @@
+interface:
+    display_name: 'Uru Library'
+    short_description: 'Organize and distribute durable workspace work'
+    default_prompt: 'Use $uru-library to find, organize, link, or share the relevant workspace items.'
+dependencies:
+    tools:
+        - type: 'mcp'
+          value: 'uru'
+          description: 'Uru workspace tools'
+          transport: 'streamable_http'
+          url: 'https://mcp.uruintelligence.com/mcp'
+policy:
+    allow_implicit_invocation: true

@@ -1,0 +1,24 @@
+{
+    "name": "uru",
+    "description": "Official Uru plugins for Claude Code",
+    "owner": {
+        "name": "Uru Intelligence",
+        "email": "support@uruintelligence.com"
+    },
+    "plugins": [
+        {
+            "name": "uru-workspace",
+            "displayName": "Uru Workspace",
+            "description": "Build, organize, and publish durable work through Uru.",
+            "author": {
+                "name": "Uru Intelligence",
+                "email": "support@uruintelligence.com",
+                "url": "https://uruintelligence.com"
+            },
+            "homepage": "https://uruintelligence.com/docs",
+            "source": "./plugins/uru",
+            "category": "Productivity",
+            "tags": ["workspace", "gems", "datasets"]
+        }
+    ]
+}

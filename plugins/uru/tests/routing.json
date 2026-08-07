@@ -1,0 +1,103 @@
+{
+    "schemaVersion": 1,
+    "skills": {
+        "uru-gems": {
+            "positive": [
+                "Build a hosted customer portal from this brief.",
+                "Fix the current Gem and publish the verified Version.",
+                "Add a server route to this Uru app.",
+                "Create a shareable interactive dashboard.",
+                "Roll this Gem Link back to the last working Version."
+            ],
+            "negative": [
+                "Create a normal PowerPoint deck.",
+                "Explain what React state means.",
+                "Find a file in my downloads folder."
+            ]
+        },
+        "uru-datasets": {
+            "positive": [
+                "Query this Uru Dataset by status.",
+                "Add these rows to Dataset V2.",
+                "Show the revision history for this Dataset.",
+                "Restore the last native Dataset revision.",
+                "Use the Uru Dataset SDK in this Gem."
+            ],
+            "negative": [
+                "Analyze this local CSV without Uru.",
+                "Create a normal spreadsheet.",
+                "Explain SQL joins."
+            ]
+        },
+        "uru-library": {
+            "positive": [
+                "Find the latest Acme brief in my Uru Library.",
+                "Move this Library item into the client folder.",
+                "Share this Context with the finance team.",
+                "Create a Collection and publish it.",
+                "Show backlinks for this Prompt."
+            ],
+            "negative": [
+                "List files in this Git repository.",
+                "Move a file on my desktop.",
+                "Explain what a backlink is in general."
+            ]
+        },
+        "uru-context": {
+            "positive": [
+                "Update our durable customer Context.",
+                "Save this decision for future Uru threads.",
+                "Attach this Context to the sales Agent.",
+                "Remove the old pricing fact from Context.",
+                "Create a workspace-default Context."
+            ],
+            "negative": [
+                "Summarize this text without saving it.",
+                "Change a Prompt template.",
+                "Write a local Markdown note."
+            ]
+        },
+        "uru-agents": {
+            "positive": [
+                "Create an Uru finance Agent.",
+                "Change this Agent's system prompt.",
+                "Show which Contexts this Agent uses.",
+                "Attach this Prompt to the Agent.",
+                "Archive the old Uru Agent."
+            ],
+            "negative": [
+                "Spawn a coding subagent for this task.",
+                "Explain AI agents in general.",
+                "Write a character biography."
+            ]
+        },
+        "uru-prompts": {
+            "positive": [
+                "Create a reusable Uru Prompt for weekly reports.",
+                "Improve this Prompt in my Library.",
+                "Add variables to this Uru Prompt.",
+                "Find our customer interview Prompt.",
+                "Attach this Prompt to the Agent."
+            ],
+            "negative": [
+                "Answer this one-time question.",
+                "Edit a Context block.",
+                "Write a system prompt only in this chat."
+            ]
+        },
+        "uru-friction": {
+            "positive": [
+                "The Uru tool failed with an unclear error.",
+                "Uru cannot find data that should be visible.",
+                "The documented Uru workflow does not work.",
+                "A missing Uru operation blocked the task.",
+                "This Uru step is confusing and unnecessary."
+            ],
+            "negative": [
+                "GitHub is down.",
+                "My laptop is slow.",
+                "This third-party website changed its layout."
+            ]
+        }
+    }
+}

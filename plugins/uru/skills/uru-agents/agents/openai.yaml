@@ -1,0 +1,13 @@
+interface:
+    display_name: 'Uru Agents'
+    short_description: 'Build and maintain governed Uru Agents'
+    default_prompt: 'Use $uru-agents to create or refine an Uru Agent for this work.'
+dependencies:
+    tools:
+        - type: 'mcp'
+          value: 'uru'
+          description: 'Uru workspace tools'
+          transport: 'streamable_http'
+          url: 'https://mcp.uruintelligence.com/mcp'
+policy:
+    allow_implicit_invocation: true

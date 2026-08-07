@@ -1,0 +1,25 @@
+{
+    "schema": "uru.gem.v2",
+    "schemaVersion": 2,
+    "name": "Simple Uru App",
+    "description": "Static app with explicit root Gem intent.",
+    "framework": "single_file_html",
+    "entry": "main.html",
+    "servingMode": "embedded_iframe",
+    "runtimeIntent": {},
+    "bindings": {
+        "datasets": [],
+        "tools": {},
+        "ai_models": [],
+        "personas": [],
+        "secrets": [],
+        "external_connections": []
+    },
+    "capabilities": {
+        "queries": [],
+        "actions": {},
+        "jobs": {},
+        "server_functions": []
+    },
+    "dataset_mutation_allowed": false
+}

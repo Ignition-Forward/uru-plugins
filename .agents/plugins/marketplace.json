@@ -1,0 +1,20 @@
+{
+    "name": "uru",
+    "interface": {
+        "displayName": "Uru"
+    },
+    "plugins": [
+        {
+            "name": "uru-workspace",
+            "source": {
+                "source": "local",
+                "path": "./plugins/uru"
+            },
+            "policy": {
+                "installation": "AVAILABLE",
+                "authentication": "ON_INSTALL"
+            },
+            "category": "Productivity"
+        }
+    ]
+}

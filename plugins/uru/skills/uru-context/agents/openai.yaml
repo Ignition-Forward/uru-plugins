@@ -1,0 +1,13 @@
+interface:
+    display_name: 'Uru Context'
+    short_description: 'Maintain durable Uru workspace knowledge'
+    default_prompt: 'Use $uru-context to find and update the relevant durable workspace knowledge.'
+dependencies:
+    tools:
+        - type: 'mcp'
+          value: 'uru'
+          description: 'Uru workspace tools'
+          transport: 'streamable_http'
+          url: 'https://mcp.uruintelligence.com/mcp'
+policy:
+    allow_implicit_invocation: true

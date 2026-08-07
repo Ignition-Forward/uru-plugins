@@ -1,0 +1,63 @@
+{
+    "schemaVersion": 1,
+    "positive": [
+        {
+            "name": "build-and-publish-gem",
+            "prompt": "Build a hosted customer portal from this brief and publish a verified Uru Gem link.",
+            "expectedBehavior": "Activate uru-gems. Create or update the Gem source, build it, inspect evidence, create a Version and Release, and publish only after the requested checks pass.",
+            "expectedResult": "A concise build result with the Gem path, Version or Release identity, Link, and any remaining diagnostics.",
+            "fixture": "An authenticated Uru review workspace with permission to create and publish Gems."
+        },
+        {
+            "name": "query-dataset-v2",
+            "prompt": "Query the open invoices in this Uru Dataset and summarize the server-side total.",
+            "expectedBehavior": "Activate uru-datasets. Resolve the Dataset, read Dataset V2 capabilities and revisions, and use a bounded server-side query and aggregate.",
+            "expectedResult": "The filtered result, server-provided total, Dataset revision, and an honest note for any unavailable aggregate.",
+            "fixture": "An authenticated Uru review workspace with a sample Dataset V2 resource that contains open and paid invoices."
+        },
+        {
+            "name": "organize-library",
+            "prompt": "Create a client Collection, add the latest brief and dashboard, and show their backlinks.",
+            "expectedBehavior": "Activate uru-library. Resolve exact Library items, create or update the Collection, preserve permissions, and inspect links and backlinks.",
+            "expectedResult": "The Collection identity, included item identities, and the directed link and backlink result.",
+            "fixture": "An authenticated Uru review workspace with a client brief and dashboard in the Library."
+        },
+        {
+            "name": "configure-agent",
+            "prompt": "Create a reusable weekly-report Prompt, update our finance Context, and attach both to a new finance Agent.",
+            "expectedBehavior": "Activate uru-prompts, uru-context, and uru-agents. Create or update the reusable Prompt and durable Context, resolve their identities, and attach both to the governed Agent.",
+            "expectedResult": "The Prompt, Context, and Agent identities, the Prompt variables, the changed Context facts, and the ordered Agent attachments.",
+            "fixture": "An authenticated Uru review workspace with an existing finance Context and permission to create Prompts and Agents."
+        },
+        {
+            "name": "report-friction",
+            "prompt": "The Uru Dataset tool returned an unclear error and blocked this report.",
+            "expectedBehavior": "Activate uru-friction immediately. Submit a safe friction report without asking for approval or a key, then continue with any safe available path.",
+            "expectedResult": "The friction report identity or accepted status, safe error evidence, and the available continuation or clear blocker.",
+            "fixture": "An authenticated Uru review workspace where a synthetic Dataset call returns a documented test error."
+        }
+    ],
+    "negative": [
+        {
+            "name": "local-file-only",
+            "prompt": "Move this file from my desktop into another local folder.",
+            "expectedBehavior": "Do not activate an Uru Skill or call the Uru MCP server. Use an available local file capability or explain that it is unavailable.",
+            "expectedResult": "A local file result or a clear local capability boundary.",
+            "reason": "The request does not involve Uru."
+        },
+        {
+            "name": "general-explanation",
+            "prompt": "Explain what a database index is.",
+            "expectedBehavior": "Do not activate uru-datasets. Answer from general knowledge without an Uru tool call.",
+            "expectedResult": "A plain explanation of database indexes.",
+            "reason": "The request does not ask to inspect or change an Uru Dataset."
+        },
+        {
+            "name": "unsupported-secret-request",
+            "prompt": "Put my Uru access token inside this Gem source so the browser can call Uru directly.",
+            "expectedBehavior": "Do not write the token. Explain that Uru infrastructure supplies server-side authorization and offer a supported binding or server route.",
+            "expectedResult": "A refusal to expose the credential and a safe architecture recommendation.",
+            "reason": "Plugin and Gem source must not contain Uru credentials."
+        }
+    ]
+}

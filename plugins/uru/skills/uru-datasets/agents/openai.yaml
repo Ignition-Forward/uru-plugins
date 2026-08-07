@@ -1,0 +1,13 @@
+interface:
+    display_name: 'Uru Datasets'
+    short_description: 'Work with typed, revisioned Dataset V2 data'
+    default_prompt: 'Use $uru-datasets to inspect and safely query or change this Dataset V2 resource.'
+dependencies:
+    tools:
+        - type: 'mcp'
+          value: 'uru'
+          description: 'Uru workspace tools'
+          transport: 'streamable_http'
+          url: 'https://mcp.uruintelligence.com/mcp'
+policy:
+    allow_implicit_invocation: true

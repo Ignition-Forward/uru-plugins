@@ -1,0 +1,13 @@
+interface:
+    display_name: 'Uru Gems'
+    short_description: 'Build and publish complete Uru applications'
+    default_prompt: 'Use $uru-gems to build, verify, version, and publish this as an Uru Gem.'
+dependencies:
+    tools:
+        - type: 'mcp'
+          value: 'uru'
+          description: 'Uru workspace tools'
+          transport: 'streamable_http'
+          url: 'https://mcp.uruintelligence.com/mcp'
+policy:
+    allow_implicit_invocation: true

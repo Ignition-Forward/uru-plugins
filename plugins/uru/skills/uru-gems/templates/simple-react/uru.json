@@ -1,0 +1,25 @@
+{
+    "schema": "uru.gem.v2",
+    "schemaVersion": 2,
+    "name": "Dataset Dashboard",
+    "description": "Unbound dataset dashboard starter; add an approved dataset UUID before use.",
+    "framework": "react",
+    "entry": "main.tsx",
+    "servingMode": "embedded_iframe",
+    "runtimeIntent": {},
+    "bindings": {
+        "datasets": [],
+        "tools": {},
+        "ai_models": [],
+        "personas": [],
+        "secrets": [],
+        "external_connections": []
+    },
+    "capabilities": {
+        "queries": [],
+        "actions": {},
+        "jobs": {},
+        "server_functions": []
+    },
+    "dataset_mutation_allowed": false
+}

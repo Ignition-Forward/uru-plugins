@@ -1,0 +1,13 @@
+interface:
+    display_name: 'Uru Prompts'
+    short_description: 'Build reusable prompts in the Uru Library'
+    default_prompt: 'Use $uru-prompts to find or create a reusable prompt for this task.'
+dependencies:
+    tools:
+        - type: 'mcp'
+          value: 'uru'
+          description: 'Uru workspace tools'
+          transport: 'streamable_http'
+          url: 'https://mcp.uruintelligence.com/mcp'
+policy:
+    allow_implicit_invocation: true

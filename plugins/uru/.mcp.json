@@ -1,0 +1,8 @@
+{
+    "mcpServers": {
+        "uru": {
+            "type": "http",
+            "url": "https://mcp.uruintelligence.com/mcp"
+        }
+    }
+}

@@ -1,6 +1,6 @@
 {
-    "name": "uru-workspace",
-    "version": "0.1.2",
+    "name": "uru",
+    "version": "0.2.0",
     "description": "Build, organize, and publish durable work through Uru.",
     "author": {
         "name": "Uru Intelligence",
@@ -18,7 +18,7 @@
         }
     },
     "interface": {
-        "displayName": "Uru Workspace",
+        "displayName": "Uru",
         "shortDescription": "Build and publish durable work with Uru",
         "longDescription": "Use Uru Library, Context, Agents, Prompts, Dataset V2, and Gems from ChatGPT or Codex.",
         "developerName": "Uru Intelligence",

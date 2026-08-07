@@ -7,8 +7,8 @@
     },
     "plugins": [
         {
-            "name": "uru-workspace",
-            "displayName": "Uru Workspace",
+            "name": "uru",
+            "displayName": "Uru",
             "description": "Build, organize, and publish durable work through Uru.",
             "author": {
                 "name": "Uru Intelligence",
@@ -20,5 +20,8 @@
             "category": "Productivity",
             "tags": ["workspace", "gems", "datasets"]
         }
-    ]
+    ],
+    "renames": {
+        "uru-workspace": "uru"
+    }
 }

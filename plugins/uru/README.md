@@ -1,4 +1,4 @@
-# Uru Workspace plugin
+# Uru plugin
 
 This plugin gives Claude, ChatGPT, and Codex the same Uru Skills and the same
 remote Uru MCP connection.
@@ -19,7 +19,7 @@ Add the public Uru catalog. Then install the plugin:
 
 ```text
 /plugin marketplace add Ignition-Forward/uru-plugins
-/plugin install uru-workspace@uru
+/plugin install uru@uru
 ```
 
 Claude keeps installed plugins in a local cache. Enable auto-update for the Uru
@@ -30,7 +30,7 @@ If auto-update is off, update manually:
 
 ```text
 /plugin marketplace update uru
-/plugin update uru-workspace@uru
+/plugin update uru@uru
 /reload-plugins
 ```
 
@@ -40,7 +40,7 @@ Add the same public catalog and install the plugin:
 
 ```sh
 codex plugin marketplace add Ignition-Forward/uru-plugins
-codex plugin add uru-workspace@uru
+codex plugin add uru@uru
 ```
 
 The public OpenAI Plugins Directory uses a separate OpenAI review and publish

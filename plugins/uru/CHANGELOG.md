@@ -1,6 +1,11 @@
 # Changelog
 
-All Uru Workspace plugin releases use Semantic Versioning.
+All Uru plugin releases use Semantic Versioning.
+
+## 0.2.0 - 2026-08-07
+
+- Rename the plugin from `uru-workspace` to `uru`.
+- Migrate existing Claude Code installs to the new name.
 
 ## 0.1.2 - 2026-08-06
 

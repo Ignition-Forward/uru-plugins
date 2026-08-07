@@ -2,7 +2,7 @@
 
 ## First use
 
-1. Install and enable the Uru Workspace plugin.
+1. Install and enable the Uru plugin.
 2. Ask the agent to find one item in your Uru Library.
 3. Complete the Uru OAuth login when the client requests it.
 4. Select the correct Uru workspace.
@@ -28,7 +28,7 @@ For a manual update:
 
 ```text
 /plugin marketplace update uru
-/plugin update uru-workspace@uru
+/plugin update uru@uru
 /reload-plugins
 ```
 

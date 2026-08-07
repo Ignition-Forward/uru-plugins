@@ -5,7 +5,7 @@
     },
     "plugins": [
         {
-            "name": "uru-workspace",
+            "name": "uru",
             "source": {
                 "source": "local",
                 "path": "./plugins/uru"

@@ -5,7 +5,7 @@
     "description": "Static app with explicit root Gem intent.",
     "framework": "single_file_html",
     "entry": "main.html",
-    "servingMode": "embedded_iframe",
+    "servingMode": "static_prerender",
     "runtimeIntent": {},
     "bindings": {
         "datasets": [],
@@ -18,8 +18,7 @@
     "capabilities": {
         "queries": [],
         "actions": {},
-        "jobs": {},
-        "server_functions": []
+        "jobs": {}
     },
     "dataset_mutation_allowed": false
 }

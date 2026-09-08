@@ -1,77 +1,39 @@
-# Dataset V2 contract guide
+# Dataset contract guide
 
 Use the MCP tool schema or exported TypeScript types as the final authority.
-This guide records the stable rules an Agent must carry.
 
 ## Query
 
-A V2 query identifies one Dataset and includes:
+A query can include a field selection, filters, search, sort, deleted-row
+choice, a bounded page, a total, and server aggregates.
 
-- a returned property-id selection or all properties;
-- a supported typed filter or no filter;
-- an ordered sort;
-- deleted-row inclusion;
-- a bounded page and opaque cursor;
-- the supported count or aggregate mode.
+The result includes rows, the exact filtered total when requested, and server
+aggregate data. Each row includes its stable row ID.
 
-The response includes Dataset revision, schema revision, rows, and page
-information. Each row includes its stable row id and row version.
+## Row changes
 
-## Row commands
+`upsert` accepts flat row objects. A row without `id` is new. A row with `id`
+updates that row. `delete` and `restore` accept `row_ids`.
 
-`rowsUpsert` entries contain:
+The service waits for the final database result. A successful response is not a
+queue receipt.
 
-- `rowId`;
-- `expectedRowVersion`;
-- `mode` as `patch` or `replace`;
-- `fields` keyed by property id;
-- `unsetPropertyIds`.
+## History
 
-`rowsDelete` and `rowsRestore` entries contain:
+History stores row changes. It does not keep full current copies. A detail read
+rebuilds one saved state when requested. Restore creates a new forward change.
 
-- `rowId`;
-- `expectedRowVersion`.
+## SQL
 
-The current request limits are 1,000 rows, 10,000 cells, and 1 MiB. A current
-tool schema can set a lower limit.
-
-## Restore
-
-A native restore request includes:
-
-- a new idempotency key;
-- the expected Dataset revision;
-- the expected schema revision;
-- a target revision older than the current Dataset revision.
-
-Restore creates a new forward revision. It does not move the current pointer
-backward.
-
-## Jobs
-
-Expected job states are:
-
-- `queued`;
-- `claimed`;
-- `running`;
-- `cancelRequested`;
-- `finalizing`;
-- `succeeded`;
-- `failed`;
-- `cancelled`.
-
-Keep the job id. Poll at a bounded interval. Stop on a terminal state.
+`dataset_sql` accepts one read-only SELECT or WITH statement.
+`dataset_sql_write` accepts one INSERT, UPDATE, or DELETE statement. SQL can use
+the restricted `dataset_rows` relation. The service changes canonical rows only
+after access and schema checks pass.
 
 ## Error recovery
 
-- `schema_conflict`: read the schema and rebuild property-id inputs.
-- `dataset_conflict`: read the current Dataset revision.
-- `row_conflict`: read the affected current row.
-- `idempotency_conflict`: use a new key only for new intent.
-- `stale_cursor`: restart the query from a fresh first page.
-- `result_limit` or `mutation_limit`: reduce the bounded request.
-- `rate_limited`: respect retry guidance.
-- `dependency_unavailable`: retain the durable handle and retry only when safe.
-- `capability_unavailable`: do not use an old fallback.
-
-Always preserve the returned error id in the user report.
+- For a conflict, read current rows and retry with new intent.
+- For a stale cursor, start a new first page.
+- For a size limit, reduce the page or write batch.
+- For a rate limit, follow the retry time.
+- For an unavailable service, keep the error ID and retry only when safe.

@@ -31,6 +31,11 @@ After finishing a coherent unit of requested work:
 3. call `gem_control_plane` `op="version_save"` once with a concise name or
    message that describes the completed outcome.
 
+`version_save` can return while the Version is still preparing. When its
+response has a `poll` object, call `gem_query` with `op="version_get"`, its
+`gem_id`, and its `version_id` until `version.build_id` is set. Do not call
+`version_save` again while that Version is preparing.
+
 Do not save a Version after every source-writing call. Do not finish a completed,
 validated Gem task while leaving its result only in Current. If the user is
 still actively asking for related iterations, keep accumulating Edits and save
@@ -44,26 +49,27 @@ It is part of the agent's normal completion responsibility for Gem work.
 The backend derives the runtime profile. Do not ask the user to choose a
 provider.
 
-- embedded Gems require a ready immutable Build and do not have a Release;
+There are three current runtime classes, and each Link needs a ready Release:
+
 - static hosted Gems require a ready edge Release;
-- dynamic and server-web Gems require a ready hosted Release;
-- non-web or typed-renderer Gems require a ready server Release but do not get
-  a hosted URL.
+- dynamic hosted Gems require a ready edge Release;
+- server-web Gems require a ready server Release.
+
+The two edge classes get a public URL and can take a custom domain. The domain
+must be a public exact subdomain with at least three labels, such as
+`app.example.com`. An apex, non-public, or serverful custom domain is refused.
+`op="domains_set"` takes the hostname only and resolves the current ready
+Release. A gated Link uses its Uru Link URL because a custom domain does not
+carry the Link gate.
 
 Use `op="release_create"` with the saved `version_id` only when the Version's
 runtime profile requires a Release. Version and Release operations do not move
 pinned Links.
 
-If a hosted Release fails or is revoked, use `op="release_retry"` with the
-same `release_id`. The retry keeps the logical Release and Version identity;
-it is not a new Version. Do not retry while an attempt is pending, running, or
-ready because the server returns a retryable active-attempt conflict. Provide
-an `idempotency_key` and reuse that same key when replaying the same retry
-request; use a new key only for a distinct retry operation. If the request is
-interrupted after it reserves the key, the same key can recover a stale pending
-reservation after the orphan timeout. Reservation cleanup retains the key on a
-terminal Release, so replaying it returns that terminal result rather than
-starting another deployment.
+## Runtime operations
+
+For capabilities, schedules, runs, runtime state, domains, and Release retries,
+read [runtime controls](runtime-controls.md). Keep those operations separate from Link publishing.
 
 ## Links
 
@@ -77,10 +83,26 @@ The user-facing latest control is **Stick to latest version**, with the
 description **Automatically switches to each new version after it is ready.**
 It is a checkbox outside the Version dropdown, not an entry in the dropdown.
 
-For tools, pass `stick_to_latest_version=true` to `link_create` or
-`link_set_version` when the user requests that behavior. The Link still requires
-an exact `version_id` as its current safe target. Do not describe latest mode as
-serving mutable Current or resolving the newest row on each request.
+For tools, `link_create` sets this ON by default: a new Link follows the Gem, so
+you do not call `link_set_version` after every edit. Pass
+`stick_to_latest_version=false` to pin the Link, and `version_id` to say which
+Version it pins.
+
+`version_id` is OPTIONAL on `link_create` and required only when pinning. A
+following Link produces its own target — the write path saves Current and uses
+that id — so a caller with nothing to name does not have to run `version_save`
+first purely to obtain one. A pinned Link with no `version_id` is refused by
+name.
+
+`link_set_version` is the opposite — it defaults to false, always requires the
+Version to move to, and changes only what you ask it to change. Pass
+`stick_to_latest_version=true` there to start following; a rollback cannot
+follow latest and is refused.
+
+Every Link still serves one exact Version at a time. Do not describe latest mode
+as serving mutable Current or resolving the newest row on each request.
+Following moves forward only, and every move runs the same publish checks — a
+failing gate leaves the previous Version serving.
 
 Use `op="link_create"` to create a Link, `op="link_set_access"` to change its
 access, and `op="link_set_version"` to change its exact target or pinned/latest
@@ -90,12 +112,9 @@ state.
 
 ## Preview And Open Behavior
 
-Uru chooses the serving mode:
-
-- embedded and typed-renderer Current can render inside Uru;
-- hosted Current cannot be opened faithfully until it is saved and deployed;
-- hosted Library views show the latest ready saved Version and offer **Save
-  Version and deploy** when Current has newer Edits.
+Uru does not serve Current. Hosted Current cannot be opened until it is saved
+and deployed. Hosted Library views show the latest ready saved Version and
+offer **Save Version and deploy** when Current has newer Edits.
 
 The user should not need to understand iframe, worker, provider, or deployment
 target details.

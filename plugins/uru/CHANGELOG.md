@@ -2,6 +2,17 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## Unreleased
+
+- Pin the hosted Gem template to `@uru-intelligence/app@2.0.0`, which contains
+  the current decoder and Dataset runtime contract.
+
+## 0.2.1 - 2026-08-07
+
+- Require MCP `2026-07-28`.
+- Use Client ID Metadata Documents for OAuth.
+- Remove dynamic client registration and MCP sessions.
+
 ## 0.2.0 - 2026-08-07
 
 - Rename the plugin from `uru-workspace` to `uru`.

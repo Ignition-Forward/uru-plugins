@@ -1,7 +1,7 @@
 interface:
     display_name: 'Uru Datasets'
-    short_description: 'Work with typed, revisioned Dataset V2 data'
-    default_prompt: 'Use $uru-datasets to inspect and safely query or change this Dataset V2 resource.'
+    short_description: 'Work with typed, revisioned Dataset data'
+    default_prompt: 'Use $uru-datasets to inspect and safely query or change this Dataset resource.'
 dependencies:
     tools:
         - type: 'mcp'

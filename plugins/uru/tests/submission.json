@@ -9,11 +9,11 @@
             "fixture": "An authenticated Uru review workspace with permission to create and publish Gems."
         },
         {
-            "name": "query-dataset-v2",
+            "name": "query-dataset",
             "prompt": "Query the open invoices in this Uru Dataset and summarize the server-side total.",
-            "expectedBehavior": "Activate uru-datasets. Resolve the Dataset, read Dataset V2 capabilities and revisions, and use a bounded server-side query and aggregate.",
+            "expectedBehavior": "Activate uru-datasets. Resolve the Dataset, read its capabilities and revisions, and use a bounded server-side query and aggregate.",
             "expectedResult": "The filtered result, server-provided total, Dataset revision, and an honest note for any unavailable aggregate.",
-            "fixture": "An authenticated Uru review workspace with a sample Dataset V2 resource that contains open and paid invoices."
+            "fixture": "An authenticated Uru review workspace with a sample Dataset that contains open and paid invoices."
         },
         {
             "name": "organize-library",

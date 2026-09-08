@@ -18,7 +18,7 @@
         "uru-datasets": {
             "positive": [
                 "Query this Uru Dataset by status.",
-                "Add these rows to Dataset V2.",
+                "Add these rows to this Dataset.",
                 "Show the revision history for this Dataset.",
                 "Restore the last native Dataset revision.",
                 "Use the Uru Dataset SDK in this Gem."

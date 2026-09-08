@@ -5,7 +5,7 @@
     "description": "Unbound dataset dashboard starter; add an approved dataset UUID before use.",
     "framework": "react",
     "entry": "main.tsx",
-    "servingMode": "embedded_iframe",
+    "servingMode": "static_prerender",
     "runtimeIntent": {},
     "bindings": {
         "datasets": [],
@@ -18,8 +18,7 @@
     "capabilities": {
         "queries": [],
         "actions": {},
-        "jobs": {},
-        "server_functions": []
+        "jobs": {}
     },
     "dataset_mutation_allowed": false
 }

@@ -20,7 +20,7 @@ Datasets, Agents, Gems, and other shipped work.
 - Use `collections_query` for Collection reads and analytics.
 - Use `collections` for Collection changes and publication.
 - Use `gem_query` and `gem_control_plane` inside a `.gem` project.
-- Use Dataset V2 tools for Dataset content.
+- Use Dataset tools for Dataset content.
 
 ## Read before write
 

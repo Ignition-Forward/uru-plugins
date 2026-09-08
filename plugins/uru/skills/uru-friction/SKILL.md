@@ -53,7 +53,7 @@ Example:
   "observed_behavior": "The tool returned stale_cursor.",
   "impact": "The Dataset review could not continue.",
   "context": {
-    "tool_name": "dataset_v2_query",
+    "tool_name": "dataset_query",
     "reference": "stale_cursor"
   }
 }

@@ -158,17 +158,24 @@ The remaining accepted root fields are operational/display inputs:
   capability and the current user's connection authority. Runtime execution
   repeats the connection, capability, approval, and risk checks. A stale,
   disabled, revoked, missing, or ambiguous tool fails closed.
+
+  For a generic tool binding, the target pair is the exact unique visible
+  wrapper name and the plain subtool name returned by the tool catalog. Store it
+  as `<visible_wrapper>.<plain_subtool>` with `source_ref_type: "tool"` and
+  `target_resource_type: "tool"`. Keep the subtool unchanged. Descriptions,
+  schema versions, and fingerprints are metadata. Do not add them to the pair;
+  fingerprints remain private platform data. A role binding through
+  `binding_choices` still uses the complete map and its current signed witness.
 - `capabilities` is an object whose only accepted keys are `queries`, `actions`,
   and `jobs`. (`server_functions` was removed on 2026-08-08; an empty array is
   still tolerated so older sources rebuild, but declaring a function is
   refused. Server-side code ships through a server bundle exporting `fetch`.)
-  `actions` and `jobs` are maps from a
-  Gem-local name to an exact object carrying `toolRole` and `operation`, and a
-  job may additionally carry
-  `schedule` — see [Scheduled jobs](#scheduled-jobs). The role named by
-  `toolRole` must be declared by
-  `bindings.tools`, and the `operation` must be one that role's own `operations`
-  list grants. Both rules are enforced by name when the file is written. They are not
+  `actions` are maps from a Gem-local name to an exact object carrying
+  `toolRole` and `operation`. `jobs` accept either that tool-job object or a
+  program-job object with a `handler`. A job may also carry `input` and
+  `schedule`. The role named by `toolRole` must be declared by `bindings.tools`,
+  and the `operation` must be one that role's own `operations` list grants.
+  Both rules are enforced by name when the file is written. They are not
   dataset declarations or grants.
 - `dataset_mutation_allowed` and `storage` are optional booleans. The first
   requests published dataset writes; the second requests a Gem storage
@@ -366,6 +373,92 @@ export async function fetch(request: Request): Promise<Response> {
 The worker starts once for each Machine start. Fly keeps one Machine active.
 Fly restarts the process if the worker returns or throws before shutdown. Code
 must make repeated writes safe. The abort signal is the only shutdown notice.
+
+`createUruServerContext(env)` from `@uru-intelligence/app` does not work
+inside this `fetch` handler, for either request it receives. This runtime is
+the serverful (Fly) provider, and that provider deliberately never gives the
+request handler a runtime token — the call throws every time, not only under
+some conditions. A [program job](#program-jobs) is unaffected: it runs on its
+own dedicated Machine, which is provisioned with its own token regardless of
+this Gem's hosting class. Reach for platform capabilities from a program job,
+not from this `fetch` export.
+
+## Program jobs
+
+A program job runs a named function from the Gem source. It uses the same job
+record, schedule controls, access checks, and run history as a tool job. Put the
+declaration under `capabilities.jobs.<name>`:
+
+```json
+{
+  "capabilities": {
+    "jobs": {
+      "sync_orders": {
+        "handler": {
+          "module": "src/jobs.ts",
+          "export": "syncOrders"
+        },
+        "input": {
+          "source": "orders",
+          "batchSize": 100
+        }
+      }
+    }
+  }
+}
+```
+
+`handler.module` is a root-relative POSIX path. It cannot be absolute or move
+above the Gem root. `handler.export` is one JavaScript export name. Do not add
+`toolRole` or `operation` to the same object. Do not point a job at a URL or a
+file outside the Gem.
+
+The build packages the handler into a private job bundle. A run selects one
+published deployment and release before it starts. A later Release affects
+future runs only. Uru checks the bundle digest before it imports the handler.
+
+The handler receives `(env, input, checkpoint, signal)`:
+
+```ts
+import {
+  createUruServerContext,
+  type UruJobCheckpoint,
+  type UruProviderRuntimeEnvironment,
+} from "@uru-intelligence/app";
+
+type SyncInput = { source: string; batchSize: number };
+
+export async function syncOrders(
+  env: UruProviderRuntimeEnvironment,
+  input: SyncInput,
+  checkpoint: UruJobCheckpoint | null,
+  signal: AbortSignal,
+): Promise<{ processed: number }> {
+  const uru = createUruServerContext(env);
+  let processed = 0;
+  for await (const page of readOrderPages(input, checkpoint, signal)) {
+    if (signal.aborted) return { processed };
+    await writeOrderPage(uru, page);
+    processed += page.length;
+    await uru.jobs.progress({ completed: processed, message: "Orders saved" });
+    await uru.jobs.checkpoint({ processed });
+  }
+  return { processed };
+}
+```
+
+The example's `readOrderPages` and `writeOrderPage` are application code. They
+must honor the signal and use only declared Uru resources. `input` and
+`checkpoint` are JSON objects. A checkpoint is saved resume data, not a result
+or a secret. Keep it small and safe to replay. Progress reports completed work;
+it does not mark the run successful. Returning marks success, throwing marks
+failure, and an aborted signal marks cancellation.
+
+`jobs.progress` accepts a non-negative integer `completed`, an optional integer
+`total` that is at least `completed`, and an optional string `message`.
+`jobs.checkpoint` accepts one JSON object. Uru stores bounded summaries only.
+Do not put credentials, raw connector responses, or private row values in
+progress messages or checkpoints.
 
 ## Scheduled jobs
 

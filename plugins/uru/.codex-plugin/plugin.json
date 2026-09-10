@@ -1,6 +1,6 @@
 {
     "name": "uru",
-    "version": "0.2.1",
+    "version": "0.4.0",
     "description": "Build, organize, and publish durable work through Uru.",
     "author": {
         "name": "Uru Intelligence",
@@ -9,7 +9,13 @@
     },
     "homepage": "https://uruintelligence.com/docs",
     "repository": "https://github.com/Ignition-Forward/uru-plugins",
-    "keywords": ["uru", "workspace", "agents", "gems", "datasets"],
+    "keywords": [
+        "uru",
+        "workspace",
+        "agents",
+        "gems",
+        "datasets"
+    ],
     "skills": "./skills/",
     "mcpServers": {
         "uru": {
@@ -23,7 +29,10 @@
         "longDescription": "Use Uru Library, Context, Agents, Prompts, Dataset V2, and Gems from ChatGPT or Codex.",
         "developerName": "Uru Intelligence",
         "category": "Productivity",
-        "capabilities": ["Interactive", "Write"],
+        "capabilities": [
+            "Interactive",
+            "Write"
+        ],
         "websiteURL": "https://uruintelligence.com",
         "privacyPolicyURL": "https://uruintelligence.com/privacy-policy",
         "termsOfServiceURL": "https://uruintelligence.com/terms",

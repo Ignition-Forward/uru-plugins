@@ -88,6 +88,16 @@ Choose the smallest runtime that meets the need:
   the Gem with a blocking `runtime_capability_unsupported` diagnostic that
   names the key, so it never becomes ready and never reaches any provider —
   leave them out.
+- **`createUruServerContext(env)` does not work inside this server bundle's own
+  request handler.** A `server: "required"` Gem runs on the serverful (Fly)
+  provider, and that provider deliberately never gives the request handler a
+  runtime token — calling `createUruServerContext` there throws every time. A
+  [program job handler](#program-job-handlers) runs on its own dedicated
+  Machine with its own token and does not have this limit. If the request
+  handler needs Datasets, actions, or server secrets, put that work in a
+  program job. Start the job through the Gem's authenticated browser runtime,
+  Gem tools, or a declared schedule. The request handler cannot create its own
+  runtime token or use `createUruServerContext` to start the job.
 - Set `runtimeIntent.backgroundProcess = true` only for a continuous worker.
   The same server bundle receives one private `POST /_uru/background` request
   with `x-uru-run-source: continuous_worker`. Keep that request pending while
@@ -108,3 +118,59 @@ requires a normal build file.
 Keep browser code free of credentials. Put privileged work behind server
 functions, actions, jobs, or approved bindings.
 
+## Program job handlers
+
+Use a program job when the Gem must run its own bounded server code. Declare the
+handler in `uru.json`:
+
+```json
+{
+  "capabilities": {
+    "jobs": {
+      "refresh": {
+        "handler": {
+          "module": "src/jobs.ts",
+          "export": "refresh"
+        },
+        "input": { "mode": "continue" }
+      }
+    }
+  }
+}
+```
+
+The handler module is part of the Gem source. It must use a root-relative path.
+Uru packages it into the selected published release and runs each attempt in an
+isolated machine. The handler does not receive provider credentials.
+
+Use `createUruServerContext(env)` from `@uru-intelligence/app` to access declared
+Datasets, actions, jobs, and server secrets:
+
+```ts
+import {
+  createUruServerContext,
+  type UruJobCheckpoint,
+  type UruProviderRuntimeEnvironment,
+} from "@uru-intelligence/app";
+
+export async function refresh(
+  env: UruProviderRuntimeEnvironment,
+  input: { mode: "continue" | "refresh" },
+  checkpoint: UruJobCheckpoint | null,
+  signal: AbortSignal,
+) {
+  const uru = createUruServerContext(env);
+  const rows = await loadNextBatch(uru, input, checkpoint, signal);
+  if (signal.aborted) return { processed: 0 };
+  await saveBatch(uru, rows);
+  await uru.jobs.progress({ completed: rows.length, message: "Batch saved" });
+  await uru.jobs.checkpoint({ next: rows.at(-1)?.id ?? null });
+  return { processed: rows.length };
+}
+```
+
+`loadNextBatch` and `saveBatch` are application code. Check the abort signal
+before each external write. Save a checkpoint after the matching write. Keep
+checkpoint data small, private, and safe to replay. Do not put secrets or raw
+source rows in progress messages or checkpoints. See [the `uru.json` program
+job reference](uru-json.md#program-jobs) for the full handler contract.

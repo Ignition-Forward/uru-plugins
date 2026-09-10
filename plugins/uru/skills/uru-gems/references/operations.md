@@ -39,12 +39,16 @@ gated by workspace configuration.
 | `gem.checks` | `gem_query.checks` | read | universal | Inspect registered checks for a Gem deployment or immutable version. |
 | `gem.components_get` | `GEM_COMPONENTS_GET` | read | universal | Fetch one verified Gem component definition. |
 | `gem.components_list` | `GEM_COMPONENTS_LIST` | read | universal | List verified Gem component templates. |
+| `gem.debug_token` | `gem_control_plane.debug_token` | write | universal | Mint a short-lived, single-deployment debug session for live Gem inspection. |
 | `gem.domains_check` | `gem_control_plane.domains_check` | write | universal | Check one custom domain and refresh its provider state. |
 | `gem.domains_delete` | `gem_control_plane.domains_delete` | destructive | universal | Delete one custom domain after provider cleanup succeeds. |
 | `gem.domains_list` | `gem_query.domains_list` | read | universal | List custom domains for a Gem. |
 | `gem.domains_set` | `gem_control_plane.domains_set` | write | universal | Attach or update a custom domain for a Gem. Pass the hostname only; the current Release is resolved for you. Requires a ready Release. |
 | `gem.edit_get` | `gem_query.edit_get` | read | universal | Inspect one coherent Gem Edit. |
 | `gem.edits_list` | `gem_query.edits_list` | read | universal | List coherent Gem source edits. |
+| `gem.event_target_run_now` | `gem_control_plane.event_target_run_now` | write | universal | Run one active Gem event rule now. |
+| `gem.event_target_update` | `gem_control_plane.event_target_update` | write | universal | Update one Gem event rule's paused state or job input. |
+| `gem.event_targets_list` | `gem_query.event_targets_list` | read | universal | List a Gem's event rules that start jobs from reported platform events. |
 | `gem.fs_batch_write` | `gem_control_plane.fs_batch_write` | write | universal | Write multiple Gem files atomically through the server source layer. |
 | `gem.fs_cp` | `gem_control_plane.fs_cp` | write | universal | Copy a Gem project file. |
 | `gem.fs_diff` | `gem_query.fs_diff` | read | universal | Read a git-like diff for Gem source changes. |
@@ -62,6 +66,7 @@ gated by workspace configuration.
 | `gem.git_source_connection_callback` | `gem_control_plane.git_source_connection_callback` | write | universal | Complete a nonce-bound GitHub installation or OAuth callback. |
 | `gem.git_source_connection_poll` | `gem_query.git_source_connection_poll` | read | universal | Read the state of a GitHub source setup continuation. |
 | `gem.git_source_connections_list` | `gem_query.git_source_connections_list` | read | universal | List GitHub installations and repositories available to the current workspace actor. |
+| `gem.git_source_copy` | `gem_control_plane.git_source_copy` | write | universal | Make a new, unlinked, editable Gem from a GitHub-linked Gem's latest saved Version. The copy carries no Links, secrets, tool grants, schedules or Git binding. |
 | `gem.git_source_import` | `gem_control_plane.git_source_import` | write | universal | Import an inspected exact Git commit as a Git-backed Gem. |
 | `gem.git_source_inspect` | `gem_query.git_source_inspect` | read | universal | Inspect an exact GitHub ref before importing it as a Gem. |
 | `gem.git_source_preview_inspect` | `gem_query.git_source_preview_inspect` | read | universal | Inspect the exact preview head and resource policy before approval. |
@@ -101,12 +106,13 @@ gated by workspace configuration.
 | `gem.security_scan` | `gem_control_plane.security_scan` | write | universal | Run a Gem security scan. |
 | `gem.status` | `gem_query.deployment_status` | read | universal | Read Gem deployment status, checks, runtime runs, and recent logs. |
 | `gem.store_secret` | `gem_control_plane.store_secret` | write | universal | Store a user-supplied Gem secret value server-side. |
-| `gem.upsert_binding` | `gem_control_plane.upsert_binding` | write | universal | Bind a declared Gem need to an approved platform resource. |
+| `gem.upsert_binding` | `gem_control_plane.upsert_binding` | write | universal | Bind a declared Gem need to an approved platform resource. A generic tool target uses the exact unique visible wrapper and unchanged plain subtool as target_resource_ref. A tool role may also use the expected binding-set version and hash with a complete binding_choices map of opaque connection_ref values read from gem.inspect. A Gem has one set of tool bindings: its preview builds and its releases use it alike. |
 | `gem.validate` | `gem_query.validate` | read | universal | Enqueue a read-only hosted compile of the current Gem source. Returns hosted_job_id immediately. Poll gem.build_job until queued, pending, running, succeeded, failed, or expired. Never creates a durable Build, Version, Release, or Link change. Does not accept force. |
 | `gem.version_diff` | `gem_query.version_diff` | read | universal | Compare two frozen Gem Versions. |
 | `gem.version_get` | `gem_query.version_get` | read | universal | Inspect one frozen Gem Version. |
 | `gem.version_preview` | `gem_control_plane.version_preview` | write | universal | Open or provision an isolated preview for one Version without changing Links. |
 | `gem.version_restore` | `gem_control_plane.version_restore` | write | universal | Restore one Version into Current as a new Edit without changing Links. |
+| `gem.version_retry` | `gem_control_plane.version_retry` | write | universal | Re-queue the build of a Version that failed and never sealed a Build, keeping the same Version identity and source snapshot. Available for every Gem, whether its source is Uru or GitHub. Only a failed Version qualifies, and a build already in flight is refused. |
 | `gem.version_save` | `gem_control_plane.version_save` | write | universal | Save Current as a frozen Version without changing Links. |
 | `gem.versions_list` | `gem_query.versions_list` | read | universal | List frozen Gem Versions. |
 

@@ -2,10 +2,22 @@
 
 All Uru plugin releases use Semantic Versioning.
 
-## Unreleased
+## 0.4.0 - 2026-09-10
 
-- Pin the hosted Gem template to `@uru-intelligence/app@2.0.0`, which contains
-  the current decoder and Dataset runtime contract.
+- Use exact visible tool pairs and one connection for each Gem tool role.
+- Keep account-specific calls in separate roles and fingerprints inside Uru.
+- Preserve newer source edits during a coordinated Gem source change.
+- Wait for a ready saved Version before publication and retry failed Versions.
+- Clarify how server programs start work that needs Uru access.
+- Refresh all customer Skill packages from their current source.
+- Check the current MCP discovery protocol during release.
+
+## 0.3.0 - Prepared 2026-09-08, included in 0.4.0
+
+- Pin Gem program examples to `@uru-intelligence/app@2.1.0`.
+- Document background programs, progress, saved resume positions, and cancellation.
+- Document release selection, timed starts, reported-change starts, and recovery.
+- Document scoped files, source sync, and runtime log controls.
 
 ## 0.2.1 - 2026-08-07
 

@@ -33,8 +33,12 @@ After finishing a coherent unit of requested work:
 
 `version_save` can return while the Version is still preparing. When its
 response has a `poll` object, call `gem_query` with `op="version_get"`, its
-`gem_id`, and its `version_id` until `version.build_id` is set. Do not call
-`version_save` again while that Version is preparing.
+`gem_id`, and its `version_id` until `version.lifecycle_state` is `ready` and
+`version.build_id` is set. Inspect a failed Version and use `version_retry`
+when its saved source can succeed after a temporary build or resource repair.
+A source fix belongs in Current and needs a new saved Version. Retrying the
+old Version never includes later Edits. Do not repeat `version_save` while a
+Version is preparing or to retry unchanged source.
 
 Do not save a Version after every source-writing call. Do not finish a completed,
 validated Gem task while leaving its result only in Current. If the user is

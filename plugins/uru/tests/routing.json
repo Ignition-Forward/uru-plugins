@@ -34,8 +34,10 @@
                 "Find the latest Acme brief in my Uru Library.",
                 "Move this Library item into the client folder.",
                 "Share this Context with the finance team.",
-                "Create a Collection and publish it.",
-                "Show backlinks for this Prompt."
+                "Create a Collection and share it with a client.",
+                "Show backlinks for this Prompt.",
+                "Who opened the board pack I sent last week?",
+                "Find Dana's email address in my Uru contacts."
             ],
             "negative": [
                 "List files in this Git repository.",

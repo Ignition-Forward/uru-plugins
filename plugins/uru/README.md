@@ -46,6 +46,9 @@ codex plugin add uru@uru
 The public OpenAI Plugins Directory uses a separate OpenAI review and publish
 flow. One approved listing works in supported ChatGPT and Codex surfaces.
 
+CLI examples in plugin 0.5.1 need Uru CLI 0.6.1 or later. See
+[SETUP.md](SETUP.md#cli-compatibility).
+
 ## Authentication
 
 Uru uses OAuth. Do not add an API key to this plugin.
@@ -53,6 +56,11 @@ Uru uses OAuth. Do not add an API key to this plugin.
 Claude asks for login after the first protected Uru tool call. Use `/mcp` if
 Claude does not open the login flow. Codex or ChatGPT opens its supported
 connection flow.
+
+The public MCP surface uses fixed entry tools. Use `tools.search` inside
+`execute`, then `tools.describe.tool` and the exact returned
+`tools.<path>(input)` call. Use `tools.executor.integrations.list({})` for
+permitted integration groups.
 
 See [SETUP.md](SETUP.md) for first-use checks.
 

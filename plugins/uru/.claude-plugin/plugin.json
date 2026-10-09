@@ -1,20 +1,14 @@
 {
-    "name": "uru",
-    "displayName": "Uru",
-    "version": "0.4.0",
-    "description": "Build, organize, and publish durable work through Uru.",
-    "author": {
-        "name": "Uru Intelligence",
-        "email": "support@uruintelligence.com",
-        "url": "https://uruintelligence.com"
-    },
-    "homepage": "https://uruintelligence.com/docs",
-    "repository": "https://github.com/Ignition-Forward/uru-plugins",
-    "keywords": [
-        "uru",
-        "workspace",
-        "agents",
-        "gems",
-        "datasets"
-    ]
+  "name": "uru",
+  "displayName": "Uru",
+  "version": "0.5.1",
+  "description": "Build, organize, and publish durable work through Uru.",
+  "author": {
+    "name": "Uru Intelligence",
+    "email": "support@uruintelligence.com",
+    "url": "https://uruintelligence.com"
+  },
+  "homepage": "https://uruintelligence.com/docs",
+  "repository": "https://github.com/Ignition-Forward/uru-plugins",
+  "keywords": ["uru", "workspace", "agents", "gems", "datasets"]
 }

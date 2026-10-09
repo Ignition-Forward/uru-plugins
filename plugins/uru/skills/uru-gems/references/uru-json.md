@@ -21,7 +21,7 @@ The root object uses the `uru.gem.v2` discriminator. Only `schema` and
 explicitly provide `framework`, `entry`, and `servingMode`. There are no aliases
 or fallback spellings. The accepted root keys are exactly
 `schema`, `schemaVersion`, `name`, `description`, `framework`, `entry`,
-`dependencies`, `servingMode`, `runtimeIntent`, `bindings`, `capabilities`,
+`dependencies`, `servingMode`, `viewer`, `runtimeIntent`, `bindings`, `capabilities`,
 `dataset_mutation_allowed`, and `storage`:
 
 ```json
@@ -144,7 +144,7 @@ The remaining accepted root fields are operational/display inputs:
   binding is keyed on.
 - `bindings.tools` is a map from a canonical logical role (`[a-z][a-z0-9_]*`,
   max 64) to an exact `{integration, operations}` object. Get both values from
-  the selected live workspace connection. Provider wrapper names, sub-tool
+  the selected action's `gemDeclaration`, as described below. Provider wrapper names, sub-tool
   names, and connection ids are forbidden source fields.
 
   There is no coded connector or operation list. Discovery gives every active
@@ -159,13 +159,10 @@ The remaining accepted root fields are operational/display inputs:
   repeats the connection, capability, approval, and risk checks. A stale,
   disabled, revoked, missing, or ambiguous tool fails closed.
 
-  For a generic tool binding, the target pair is the exact unique visible
-  wrapper name and the plain subtool name returned by the tool catalog. Store it
-  as `<visible_wrapper>.<plain_subtool>` with `source_ref_type: "tool"` and
-  `target_resource_type: "tool"`. Keep the subtool unchanged. Descriptions,
-  schema versions, and fingerprints are metadata. Do not add them to the pair;
-  fingerprints remain private platform data. A role binding through
-  `binding_choices` still uses the complete map and its current signed witness.
+  Keep an existing generic tool target exactly as returned by Gem inspection.
+  New tool roles use the complete `binding_choices` map and its current signed
+  witness. A direct action call name is not a binding target. Do not construct
+  a target from account labels, descriptions, schema versions, or fingerprints.
 - `capabilities` is an object whose only accepted keys are `queries`, `actions`,
   and `jobs`. (`server_functions` was removed on 2026-08-08; an empty array is
   still tolerated so older sources rebuild, but declaring a function is
@@ -192,6 +189,129 @@ exactly as shown. Build diagnostics may expose normalized storage names, but
 those names are not an authoring alias. Reject `serving_mode`, `runtime_intent`,
 `datasetMutationAllowed`, camelCase binding/capability keys, and any other
 unknown root or nested key.
+
+## Tool discovery to Gem calls
+
+The assistant uses Executor to find tools. The Gem uses its own declared
+capabilities. Do not copy `tools.<path>(...)`, an `act_*` name, or Executor's
+`{ok, data/error}` wrapper into Gem source.
+
+1. Search for the required action. Select its workspace, owner, and account.
+   Ranking does not select an account. Inspect the selected action with
+   `tools.describe.tool({path})` and read its input and output schemas.
+2. Read `details.gemDeclaration`. It supplies the exact `integration`,
+   `operation`, and `binding`. If it is absent, do not invent a Gem binding.
+3. Declare a local role and a local action in the existing `uru.json`.
+   Use a chosen role name for a connection, or the returned `binding.role`
+   for a native platform action. Merge these entries with existing source:
+
+```ts
+const declaration = details.gemDeclaration;
+const role = declaration.binding.kind === "platform"
+  ? declaration.binding.role
+  : "mail";
+gemSource.bindings.tools[role] = {
+  integration: declaration.integration,
+  operations: [declaration.operation],
+};
+gemSource.capabilities.actions.readMail = {
+  toolRole: role,
+  operation: declaration.operation,
+};
+```
+
+For several operations on one role, retain all operations and sort the array.
+Use a local action name that describes the selected operation. `readMail` is
+only an example. Keep separate roles for separate accounts.
+
+4. For a connection role, inspect the Gem with
+   `include_binding_choices=true`. Read `tool_role_binding_choices`, whose
+   fields are `expected_binding_set_version`, `expected_binding_set_hash`,
+   `binding_choices`, and `available_connections`. Each available connection
+   has a `connection_ref` and `label`. Select the account the user requested;
+   ask if the choices remain unclear. Never select by row order.
+5. Send `upsert_binding` the two expected values and the full `binding_choices`
+   map, preserving existing roles and adding the chosen role's `connection_ref`.
+   Do not send physical connection IDs. Native platform roles need no account
+   choice; the build resolves them in the Gem's workspace.
+6. Build and inspect the resolved capability. Call that Gem-local action with
+   the Gem SDK client, after configuring the client for the current deployment:
+
+```ts
+const response = await client.action("readMail", {
+  ...input,
+  ...declaration.input,
+});
+const value = response.result;
+```
+
+The last snippet describes the generated source: save any returned fixed
+`declaration.input` fields as literal input in that source. Do not search again
+at runtime or store the discovery response. For example, a native Library
+listing uses the shared Library operation with fixed `op: "ls"`. Include that
+field on every call and do not let user input replace it. The selected schema
+still controls the remaining input. Connector operations normally need no
+fixed input fields.
+
+The SDK result is separate from Executor's result. Preserve the Gem SDK's
+error handling and use its declared response contract. Keep an existing Gem's
+saved role and exact account unless the user requests a change.
+
+## Viewer presentation
+
+Use `viewer` for a Gem's screen behavior. It grants no data or tool access.
+
+```json
+{
+  "schema": "uru.gem.v2",
+  "schemaVersion": 2,
+  "framework": "single_file_html",
+  "entry": "index.html",
+  "servingMode": "static_prerender",
+  "viewer": {
+    "mode": "app",
+    "safeArea": "viewer",
+    "appearance": { "light": "#f8f8f8", "dark": "#191919" }
+  }
+}
+```
+
+- `mode`: `document` lets pages grow and scroll naturally; `app` gives the Gem
+  the available screen with deliberate inner scrolling; `immersive` keeps a
+  screen-sized canvas. Browser Gems default to `app`. Native document renderers
+  retain document scrolling.
+- `safeArea`: `viewer` is the default. Uru applies device spacing once, outside
+  the Gem. `content` is the explicit edge-to-edge mode: backgrounds fill the
+  screen, and the Gem protects its own controls with `--uru-safe-area-top`,
+  `--uru-safe-area-right`, `--uru-safe-area-bottom`, and `--uru-safe-area-left`.
+  These values are zero when Uru already applied the spacing. Do not add device
+  padding in both places.
+- `appearance`: optional opaque six-digit `light` and `dark` colors. Choose the
+  Gem's actual canvas colors. Keep the document and app background consistent.
+  The checked runtime can report subsequent canvas changes, including theme
+  switches. It cannot send CSS rules or resource addresses to the outer page.
+- `homeScreen`: optional `{name, icon}`. `name` has at most 80 characters.
+  `icon` is a valid square PNG data image, 192 to 1024 pixels, at most 512 KiB
+  of text. Uru supplies a stable Link launch URL, app identity, scope, and
+  standalone navigation. Recipient bearer keys cannot become install URLs.
+  The selected Link keeps its version and access policy. A later launch still
+  checks passcode/sign-in, expiration, and revocation. Protected content is not
+  cached for offline use. Ordinary browser viewing needs no installation.
+
+For app layout, use `height: var(--uru-view-height, 100dvh)` and `width: 100%`.
+Give scrolling panels `min-height: 0; overflow: auto`. For documents, let the
+body grow rather than setting a fixed height. Uru measures the top-level
+visible screen and sends checked geometry, effective spacing, and display
+mode. Pinch zoom keeps the layout size. `uruviewportchange` fires after a
+geometry update; `data-uru-display-mode` records the current display mode.
+
+Static HTML and React packages receive the presentation bridge during build.
+Save and build a new Version with viewer settings to acquire it. A server-rendered Gem must keep
+its template's `VIEWER_SCRIPT` in rendered HTML. The shared implementation is
+`packages/types/src/artifacts/gemViewerRuntime.ts`; regenerate the maintained
+server template with `bun scripts/generate-gem-viewer-template.ts`, then sync
+plugin copies with `node scripts/uru-plugin.mjs sync`. Keep exact parent
+origin/source and the current `uru_runtime_session` checks in that script.
 
 ## Serving modes
 
@@ -620,7 +740,7 @@ An off capability remains listed and bound, but runtime dispatch refuses it.
 
 `runtime_stop`, `runtime_start`, and `runtime_restart` control the machine for
 a serverful Gem. Stop wakes the machine on the next visitor request. Restart
-drops in-flight requests. To keep a Gem offline, revoke its Link.
+drops in-flight requests. To keep a Gem offline, revoke its Shares.
 
 ## Dataset V2
 
@@ -636,7 +756,7 @@ inventory is clear and its use metric is zero for seven consecutive days.
 
 ## Domains
 
-For supported runtime classes, hostname rules, and Link access behavior,
+For supported runtime classes, hostname rules, and Share access behavior,
 read [custom domains](publishing.md#runtime-readiness) before attaching a domain.
 
 ## Hard-cut rules

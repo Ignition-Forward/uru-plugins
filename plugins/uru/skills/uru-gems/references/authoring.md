@@ -72,6 +72,25 @@ every build. A Gem that renders is not proof that everything in it ran.
 Read [Libraries in an HTML Gem](uru-json.md#libraries-in-an-html-gem)
 for the full rules.
 
+## Pictures, fonts, and other files a Gem serves
+
+Put a picture, a font, a PDF, or any other file the page loads under `public/`
+in the Gem source. A `react`, `vite_react`, or `tanstack_start` Gem serves each
+of them at the same path without the `public/` part, so `public/logo.png` is
+`/logo.png` and `public/fonts/a.woff2` is `/fonts/a.woff2`. Write the leading
+slash in the source: a relative `./logo.png` breaks under a share link.
+
+```tsx
+<img src="/logo.png" alt="Logo" width={96} />
+```
+
+A `single_file_html` or `static_site` Gem serves every file next to its page at
+the file's own path, so `logo.png` written beside the page is `/logo.png`.
+
+A file outside the served directory is source, not a served file, so the page
+cannot load it. The build takes the content type from the file name, so keep
+the real extension.
+
 ## Full-stack applications
 
 Choose the smallest runtime that meets the need:
@@ -117,6 +136,22 @@ requires a normal build file.
 
 Keep browser code free of credentials. Put privileged work behind server
 functions, actions, jobs, or approved bindings.
+
+## Reading back a file the user uploaded
+
+`uploads.upload(file)` returns an `uploadId` with its verdict. Keep that id.
+It is the only way back to the file. Write it into a Dataset row or into
+`uru.storage`, beside whatever the Gem shows the user. Uru keeps no list of a
+Gem's uploads, so a Gem that loses an id loses the file.
+
+Call `uploads.read(uploadId)` to get the file as a `Blob`. Uru serves the bytes
+itself and checks the caller on every request:
+
+- Use `URL.createObjectURL(blob)` for a preview or a download link.
+- Do not keep the upload link from `uploads.request(...)`. It sends bytes one
+  time, and it expires.
+- A read fails for another Gem's upload, for an upload Uru did not verify, and
+  for a file that is gone. Show a plain message and offer the upload again.
 
 ## Program job handlers
 

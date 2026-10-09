@@ -12,7 +12,7 @@ Check behavior, not only build success.
 
 ## Verifying a Gem you cannot see
 
-Use these checks for both the preview and the published Link.
+Use these checks for both the preview and the published share URL.
 `curl` on a Gem that renders in JavaScript returns the empty shell — a `<div
 id="root">` and a script tag — with HTTP 200. A build that succeeded and a page
 that throws on first paint look identical from there.
@@ -25,7 +25,7 @@ for the rest of the thread.
 cd ~ && npm install playwright && npx playwright install --with-deps chromium
 ```
 
-Then load the Link and look at what the person will see:
+Then load the share URL and look at what the person will see:
 
 ```javascript
 // ~/verify.mjs — run with: mkdir -p /home/user/work && node ~/verify.mjs <url>
@@ -75,8 +75,8 @@ both are in the script above. If you must look at a build before it is
 published, serve it — `cd dist && python3 -m http.server 8099` — and open the
 `http://` url.
 
-Run this against the published Link, not just against a preview. The
-Link is what the person opens, and access controls, the runtime host and the
+Run this against the published share URL, not just against a preview. That
+URL is what the person opens, and access controls, the runtime host and the
 content security policy all apply there and nowhere else.
 
 If a Gem genuinely cannot be checked this way, say which step you could not do

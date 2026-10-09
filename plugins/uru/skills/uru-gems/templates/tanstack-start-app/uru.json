@@ -6,6 +6,7 @@
     "framework": "tanstack_start",
     "entry": "src/routes/index.tsx",
     "servingMode": "top_level_app",
+    "viewer": { "mode": "app", "safeArea": "viewer" },
     "runtimeIntent": {},
     "bindings": {
         "datasets": [],

@@ -1,49 +1,40 @@
 {
-    "name": "uru",
-    "version": "0.4.0",
-    "description": "Build, organize, and publish durable work through Uru.",
-    "author": {
-        "name": "Uru Intelligence",
-        "email": "support@uruintelligence.com",
-        "url": "https://uruintelligence.com"
-    },
-    "homepage": "https://uruintelligence.com/docs",
-    "repository": "https://github.com/Ignition-Forward/uru-plugins",
-    "keywords": [
-        "uru",
-        "workspace",
-        "agents",
-        "gems",
-        "datasets"
-    ],
-    "skills": "./skills/",
-    "mcpServers": {
-        "uru": {
-            "type": "http",
-            "url": "https://mcp.uruintelligence.com/mcp"
-        }
-    },
-    "interface": {
-        "displayName": "Uru",
-        "shortDescription": "Build and publish durable work with Uru",
-        "longDescription": "Use Uru Library, Context, Agents, Prompts, Dataset V2, and Gems from ChatGPT or Codex.",
-        "developerName": "Uru Intelligence",
-        "category": "Productivity",
-        "capabilities": [
-            "Interactive",
-            "Write"
-        ],
-        "websiteURL": "https://uruintelligence.com",
-        "privacyPolicyURL": "https://uruintelligence.com/privacy-policy",
-        "termsOfServiceURL": "https://uruintelligence.com/terms",
-        "defaultPrompt": [
-            "Build and publish this as an Uru Gem.",
-            "Organize this work in my Uru Library.",
-            "Query this Uru Dataset and explain the result."
-        ],
-        "brandColor": "#6D5EF7",
-        "composerIcon": "./assets/icon.png",
-        "logo": "./assets/logo.png",
-        "logoDark": "./assets/logo-dark.png"
+  "name": "uru",
+  "version": "0.5.1",
+  "description": "Build, organize, and publish durable work through Uru.",
+  "author": {
+    "name": "Uru Intelligence",
+    "email": "support@uruintelligence.com",
+    "url": "https://uruintelligence.com"
+  },
+  "homepage": "https://uruintelligence.com/docs",
+  "repository": "https://github.com/Ignition-Forward/uru-plugins",
+  "keywords": ["uru", "workspace", "agents", "gems", "datasets"],
+  "skills": "./skills/",
+  "mcpServers": {
+    "uru": {
+      "type": "http",
+      "url": "https://mcp.uruintelligence.com/mcp"
     }
+  },
+  "interface": {
+    "displayName": "Uru",
+    "shortDescription": "Build and publish durable work with Uru",
+    "longDescription": "Use Uru Library, Context, Agents, Prompts, Dataset V2, and Gems from ChatGPT or Codex.",
+    "developerName": "Uru Intelligence",
+    "category": "Productivity",
+    "capabilities": ["Interactive", "Write"],
+    "websiteURL": "https://uruintelligence.com",
+    "privacyPolicyURL": "https://uruintelligence.com/privacy-policy",
+    "termsOfServiceURL": "https://uruintelligence.com/terms",
+    "defaultPrompt": [
+      "Build and publish this as an Uru Gem.",
+      "Organize this work in my Uru Library.",
+      "Query this Uru Dataset and explain the result."
+    ],
+    "brandColor": "#6D5EF7",
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/logo.png",
+    "logoDark": "./assets/logo-dark.png"
+  }
 }

@@ -22,16 +22,22 @@ Keep these states separate:
 - A **Build** compiles and checks that revision; the Version becomes `ready`
   only after its Build succeeds.
 - A hosted **Release** deploys one ready Version.
-- A **Link** selects one explicit Version and access policy.
+- A **Share** decides who may open the Gem and which ready Version it serves.
+  It can stay on one Version or follow later ready Versions. "Link" names only
+  the URL a person opens.
+- Each **schedule or event rule** selects its own Release for future jobs.
+  It keeps that target when a Share changes.
 
-Changing Current does not change a published Link. Saving a Version does not
-publish it. Move a Link only after checks pass.
+Changing Current does not change a Share. Saving a Version does not publish
+it. Move a Share only after checks pass.
 
 ## Tools and source
 
 Use `gem_query` for reads and validation, and `gem_control_plane` for source,
-build, Version, Release, Link, and runtime changes. Read
+build, Version, Release, and runtime changes. Read
 [operation fields](references/operations.md) for the operation you need.
+Shares use the share ops every Library item uses: `library_collab` for
+writes and `sharing_query` for reads.
 Call `api_describe` before `call_query`, `call_action`, or `job_start`; use declared
 names and returned input shapes without inventing either.
 Use `library_fs` only to organize or trash the Gem root, not for child files.
@@ -89,7 +95,13 @@ The import response is an operation result, not proof that a Gem is ready. Keep
 the returned operation and artifact identities, then read status until the
 actual stage is `ready`, `needs_access`, `needs_configuration`,
 `needs_resource_grant`, `failed`, `canceled`, or
-`superseded`. A retry names the original import or attempt and carries a fresh
+`superseded`. A `ready` import can also carry `resourceReviewRequired: true`.
+That commit changed the resources the Gem needs, so Uru does not prepare or
+publish commits with those needs by itself. Tell the user, and let the owner
+decide. `change-source` records every request in the head's `uru.json` as
+reviewed, closes open previews, and builds that head again. The owner reviews
+the needs in the Source tab's Settings and grants the access in Connections.
+A retry names the original import or attempt and carries a fresh
 idempotency key for that user intent. The CLI accepts
 `--idempotency-key`; when it is omitted, it creates a UUID. A ref can move
 after an import, so retry uses the recorded exact commit rather than silently
@@ -99,7 +111,7 @@ Branch previews use the existing repository inspection first, then create a
 detached preview for the reviewed branch and commit. Fork previews require a
 new exact-head review when the fork moves. Approval includes the reviewed
 resource-policy hash. Preview builds cannot write the Gem's Current source,
-production source binding, production secrets or data, Releases, or Links.
+production source binding, production secrets or data, Releases, or Shares.
 Preview URLs are private, short-lived, and revoked or expired with the preview.
 
 Git source files are read-only through the regular Gem editor and source
@@ -109,17 +121,17 @@ Use the Git provider to change the source. Use `git_source_copy` (CLI:
 `uru gems source copy`) when you need an unbound private Gem to edit. The copy
 is made from the latest saved Version, never from a live GitHub read, so it
 still works after the branch is deleted or access is lost. It does not inherit
-credentials, resource grants, schedules, live Links, or the Git binding; it
+credentials, resource grants, schedules, live Shares, or the Git binding; it
 records only which Gem, commit and Version it came from.
 
 The lifecycle remains explicit: admitting a Git commit atomically creates an
 Edit and saves its normal Version; an asynchronous Build then builds that
 Version; a hosted Release prepares it under the source and resource gates; a
-Link advances only after the Release and publishing policy allow it. Failed
-preparation keeps the last valid served Version available. A pinned Link stays
-on its selected Version, while a Link configured to follow the Gem advances
-only when a later Version passes the same gates. Use the normal Version,
-Release, and Link operations for promotion, rollback, and verification.
+Share advances only after the Release and publishing policy allow it. Failed
+preparation keeps the last valid served Version available. A pinned Share stays
+on its selected Version, while a Share that follows the Gem advances only when
+a later Version passes the same gates. Use the normal Version, Release, and
+Share operations for promotion, rollback, and verification.
 
 ## Build workflow
 
@@ -159,14 +171,48 @@ Release, and Link operations for promotion, rollback, and verification.
    uses that Version's saved source, for both Uru and GitHub Gems.
 10. For publishing, read [publishing and rollback](references/publishing.md).
     Create a Release with `op="release_create"` when the runtime needs one.
-11. Create a Link with `op="link_create"`. A new Link follows the Gem: each
-    later Version it publishes serves automatically, so step 11 happens once,
-    not after every edit. Pass `stick_to_latest_version=false` to pin it
-    instead, and use `op="link_set_version"` only to move a pinned Link or to
-    roll back.
+11. Share the Gem with `library_collab` and `op="share_create"`, naming the
+    Gem by its Library `path`. A viewer Share (the default `kind`) lets people
+    open it: name `people` to give each person their own URL, or leave it out
+    for one anyone URL. `audience={"organization":true}` or
+    `audience={"workspace_ids":[…]}` lets members sign in to open it instead.
+    A new viewer Share follows the Gem: each later ready Version serves
+    automatically, so step 11 happens once, not after every edit. Pass
+    `version={"mode":"pinned","version_id":"<uuid>"}` to pin it instead, and
+    use `op="share_update"` only to move a pinned Share or to roll back. An
+    editor Share (`kind="editor"`, `people` required) lets each person sign in
+    and change the Gem from their Library. It has no URL. It lends the editors
+    only the connections, Datasets and secrets named in `consents`; change
+    them later with `op="share_set_consents"`. Read
+    [Shares](references/publishing.md#shares) first. Every Share write needs
+    an `idempotency_key`. A write that answers `gem_share_route_pending` is
+    saved; retry it with the same key.
 12. Verify the published result.
 
 Do not stop after file upload. Leave the Gem in a clear, inspectable state.
+
+## Size rules
+
+Source has two ceilings. One file may be 5,000,000 bytes. A whole Gem may be
+25,000,000 bytes across 400 files.
+
+Where a picture goes depends on the framework:
+
+- For `single_file_html`, `static_site`, `vite_react`, `tanstack_start`, or
+  `server_function`, write the picture as a real file under `public/` and send
+  its bytes with `content_base64`. Never paste picture bytes into code.
+- For a single-file `react` Gem, put the picture in the code as a `data:` URI.
+  That framework compiles one client bundle and serves no `public/` files, so a
+  file written there is never fetched.
+
+Count the cost before you write:
+
+- Base64 makes a file 1.33x bigger. A 3,000,000-byte photo costs 4,000,000
+  characters of source.
+- Keep any one picture under 500,000 bytes. A phone parses a bundle 2 to 5
+  times slower than a laptop, and the bundler warns at 512,000 bytes.
+- Never put video or audio in Gem source. Put the file in the Library, or take
+  it at run time with an upload.
 
 ## Data, tools, and credentials
 
@@ -174,9 +220,16 @@ Do not stop after file upload. Leave the Gem in a clear, inspectable state.
 - Declare each Dataset in `uru.json`.
 - Keep Dataset writes disabled unless the Gem must write.
 - Declare tool needs as logical roles and live operation keys. Get the
-  `integration` and `operations` values from the selected workspace connection.
-  Do not copy them from an example or infer them from a label.
-- Bind each role to one exact connection before the build. Uru resolves the
+  `integration` and `operations` values from the selected action's
+  `gemDeclaration`. Read [tool setup](references/uru-json.md#tool-discovery-to-gem-calls)
+  for the complete search, declaration, account binding, and Gem call example.
+  Do not copy an Executor path, `act_*` name, or service label into source.
+- Match each role to the provider account and owner the user named. Check the
+  workspace, adoption, and allowed operations. Ask the user to choose if more
+  than one connection fits. Do not select one by list order or provider name.
+- For `gemDeclaration.binding.kind="connection"`, bind the role to that exact
+  connection before the build. For `kind="platform"`, use the returned
+  `binding.role`; the build resolves it without an account choice. Uru resolves the
   current enabled capability, access witness, approval policy, and risk at the
   build and again at execution. No connector family has a coded allowlist.
   Calls that need different accounts must use separate roles, even when the
@@ -186,16 +239,16 @@ Do not stop after file upload. Leave the Gem in a clear, inspectable state.
   every deploy of that Gem resolves it.
 - To bind a role, call `gem_query` `op="inspect"` with
   `include_binding_choices=true`. Send the returned
-  `expected_binding_set_version`, `expected_binding_set_hash`, and one
-  `connection_ref` per role back through `gem_control_plane`
+  `tool_role_binding_choices.expected_binding_set_version`,
+  `tool_role_binding_choices.expected_binding_set_hash`, and a selected
+  `tool_role_binding_choices.available_connections[].connection_ref` per
+  connection role back through `gem_control_plane`
   `op="upsert_binding"`. The `binding_choices` map is a complete replacement:
   keep every role you still want. Never send a raw connection id.
-- When a generic tool binding needs a target, use `source_ref_type: "tool"`,
-  `target_resource_type: "tool"`, and the exact pair
-  `target_resource_ref: "<visible_wrapper>.<plain_subtool>"`. Use the unique
-  visible wrapper name from the tool list. Keep the plain subtool exactly as
-  returned. Do not append a description, schema version, or fingerprint. Those
-  fingerprints are private platform data.
+- Keep an existing generic tool target exactly as returned by Gem inspection.
+  New tool roles use the reviewed `binding_choices` map above. A direct action
+  call name is not a binding target. Do not build a target from account labels,
+  descriptions, schema versions, or fingerprints.
 - Do not send `environment_key` to `upsert_binding`, `inspect`, `store_secret`
   or `delete_secret`. There is one binding set, so the parameter is refused.
 - Do not ask the user for an Uru key or hosting-provider key.
@@ -203,10 +256,12 @@ Do not stop after file upload. Leave the Gem in a clear, inspectable state.
 - Declare a custom secret only when the application needs a server secret that
   Uru cannot supply through a resource connection.
 
-Before a build, inspect the live connection and bind each declared role. After
+Before a build, inspect and bind each connection role. Native platform roles
+resolve at build without an account choice. After
 the build, inspect unresolved bindings. Use the returned continuation or
 binding operations. Do not invent connection ids, integration keys, or
-operation keys.
+operation keys. After a reconnect or account change, confirm the provider
+account and workspace before you replace the binding.
 
 Capabilities use Gem-local names. A query, action, or tool job that calls a
 tool uses `toolRole` and `operation`; the role and operation must already be
@@ -241,15 +296,17 @@ Create the server context with `createUruServerContext(env)`. Use
 `context.jobs.checkpoint(...)` for bounded resume data. Do not put secrets or
 source rows in either value.
 
-Each run keeps its selected deployment and release. A later Release affects
-future starts only. Save the returned run and execution ids before polling or
-cancelling work. See [runtime controls](references/runtime-controls.md) for the
-two cancel paths.
+Each run keeps its selected deployment and Release. A later Release affects
+future starts only. Keep the `request_id` from an action or job call. The job
+result may return `deployment_id` and `executionId`. Send these as
+`deployment_id` and `execution_id` to `job_status`. Use `executionId` as
+`execution_id` with `job_cancel`. Get a durable `run_id` from `runs_list`
+before using `run_cancel`. Read
+[runtime controls](references/runtime-controls.md) for ID use, retries, and
+recovery.
 
-Dataset V2 is the only current Dataset contract. It has one store, reader,
-writer, and public contract. Do not add dual writes, old Dataset APIs, or an
-old-row fallback. Keep Dataset ids immutable and use server-side pagination,
-filters, counts, and aggregates.
+Dataset V2 is the current Dataset contract. Keep Dataset IDs stable and use
+server-side pages, filters, totals, and aggregates.
 
 A declared query in `capabilities.queries` needs an `upsert_binding` with
 `source_ref_type=query` (and the Dataset or other source ref) before
@@ -284,7 +341,7 @@ Uploads and `uru.storage` share one switch. Turning `storage` off with
 For capabilities, program jobs, schedules, runs, domains, runtime state, or
 Release retries, read [runtime controls](references/runtime-controls.md).
 For publishing or rollback, read [publishing](references/publishing.md).
-Keep build, runtime, permission, quota, and Link failures visible.
+Keep build, runtime, permission, quota, and Share failures visible.
 
 ## Stop rules
 
@@ -299,8 +356,8 @@ Keep build, runtime, permission, quota, and Link failures visible.
 - Do not use `ssr` as a serving mode. It is rejected by the v2 authoring
   contract.
 - Do not publish a failed or unverified Version.
-- Do not hide a failed Build, Release, run, or Link change.
-- Stop after a conflict. Inspect Current, the target Version, and the Link
+- Do not hide a failed Build, Release, run, or Share change.
+- Stop after a conflict. Inspect Current, the target Version, and the Share
   before retrying.
 - Retry the same saved source with `op="version_retry"`. Save a new Version
   after a source fix. Use `op="release_retry"` for a failed Release.

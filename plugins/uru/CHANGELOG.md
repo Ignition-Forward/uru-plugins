@@ -2,6 +2,29 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.5.1 - 2026-10-09
+
+- Use the fixed public Executor with `execute` and `skills`.
+- Search and describe authorized actions inside `execute`, then call the exact returned path.
+- Read permitted integration groups from the raw paged `tools.executor.integrations.list({})` result.
+- Align the plugin CLI guidance with Uru CLI 0.6.1.
+- Use explicit Gem declaration fields and exact account choices when building tool-backed Gems.
+- Keep Gem SDK result handling separate from the public Executor interface.
+
+## 0.5.0 - 2026-09-26
+
+- Replace Gem Link guidance with the current Share operations, including editor
+  Shares and resource consent.
+- Select scheduled and event-started jobs by their exact logical Release.
+- Distinguish Gem request, execution, Run, action, and provider IDs.
+- Add safe checkpoint, retry, recovery-preview, and lost-reply steps.
+- Keep Dataset business fields separate from row IDs, versions, and timestamps.
+- Document revision-checked Dataset writes, restore and source-refresh jobs.
+- Document Dataset file import and export limits and partial-import recovery.
+- Use `@uru-intelligence/app@2.2.1` in the Gem starter.
+- Require Uru CLI 0.5.9 or later for the CLI commands in this release.
+- Explain that plugin MCP calls need no local CLI or repository checkout.
+
 ## 0.4.0 - 2026-09-10
 
 - Use exact visible tool pairs and one connection for each Gem tool role.

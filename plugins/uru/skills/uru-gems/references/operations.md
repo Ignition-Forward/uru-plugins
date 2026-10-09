@@ -15,17 +15,11 @@ missing here it is missing from the registry, not from the docs.
 `write` does. `availability` says whether the operation is universal or
 gated by workspace configuration.
 
-## env
-
-| Operation | Call | Safety | Availability | Summary |
-|---|---|---|---|---|
-| `env.pull` | `gem_query.inspect` | read | universal | Materialize environment metadata locally without downloading secret values. |
-
 ## gems
 
 | Operation | Call | Safety | Availability | Summary |
 |---|---|---|---|---|
-| `gem.analytics` | `gem_query.get_gem_analytics` | read | universal | Read access-checked Link view summaries and run-ledger totals for a Gem without returning customer content. |
+| `gem.analytics` | `gem_query.get_gem_analytics` | read | universal | Read access-checked Share view summaries and run-ledger totals for a Gem without returning customer content. |
 | `gem.api_describe` | `gem_query.api_describe` | read | universal | Describe what a Gem OFFERS an agent: its declared queries, actions, jobs and datasets at the current Release, with the release identity the description is true of. An op whose input shape the platform does not know reports it as unknown rather than guessing — a Gem declares op NAMES, not parameter schemas, and a guessed schema is worse than none because an agent will trust it. A Gem that declares nothing callable says so explicitly instead of looking broken. |
 | `gem.browser_verify` | `gem_control_plane.browser_verify` | write | universal | Run browser verification for a Gem deployment. |
 | `gem.build` | `gem_control_plane.build` | write | universal | Enqueue a durable hosted compile, or reuse a ready Build. Returns hosted_job_id immediately (or status succeeded with build_id when a ready Build already exists). Poll gem.build_job until terminal. Pass force=true to rebuild. |
@@ -46,6 +40,7 @@ gated by workspace configuration.
 | `gem.domains_set` | `gem_control_plane.domains_set` | write | universal | Attach or update a custom domain for a Gem. Pass the hostname only; the current Release is resolved for you. Requires a ready Release. |
 | `gem.edit_get` | `gem_query.edit_get` | read | universal | Inspect one coherent Gem Edit. |
 | `gem.edits_list` | `gem_query.edits_list` | read | universal | List coherent Gem source edits. |
+| `gem.event_target_release_set` | `gem_control_plane.event_target_release_set` | write | universal | Select one ready Release for one event-started Gem job. Other event rules keep their targets. |
 | `gem.event_target_run_now` | `gem_control_plane.event_target_run_now` | write | universal | Run one active Gem event rule now. |
 | `gem.event_target_update` | `gem_control_plane.event_target_update` | write | universal | Update one Gem event rule's paused state or job input. |
 | `gem.event_targets_list` | `gem_query.event_targets_list` | read | universal | List a Gem's event rules that start jobs from reported platform events. |
@@ -66,7 +61,7 @@ gated by workspace configuration.
 | `gem.git_source_connection_callback` | `gem_control_plane.git_source_connection_callback` | write | universal | Complete a nonce-bound GitHub installation or OAuth callback. |
 | `gem.git_source_connection_poll` | `gem_query.git_source_connection_poll` | read | universal | Read the state of a GitHub source setup continuation. |
 | `gem.git_source_connections_list` | `gem_query.git_source_connections_list` | read | universal | List GitHub installations and repositories available to the current workspace actor. |
-| `gem.git_source_copy` | `gem_control_plane.git_source_copy` | write | universal | Make a new, unlinked, editable Gem from a GitHub-linked Gem's latest saved Version. The copy carries no Links, secrets, tool grants, schedules or Git binding. |
+| `gem.git_source_copy` | `gem_control_plane.git_source_copy` | write | universal | Make a new, unlinked, editable Gem from a GitHub-linked Gem's latest saved Version. The copy carries no Shares, secrets, tool grants, schedules or Git binding. |
 | `gem.git_source_import` | `gem_control_plane.git_source_import` | write | universal | Import an inspected exact Git commit as a Git-backed Gem. |
 | `gem.git_source_inspect` | `gem_query.git_source_inspect` | read | universal | Inspect an exact GitHub ref before importing it as a Gem. |
 | `gem.git_source_preview_inspect` | `gem_query.git_source_preview_inspect` | read | universal | Inspect the exact preview head and resource policy before approval. |
@@ -74,46 +69,46 @@ gated by workspace configuration.
 | `gem.git_source_setup` | `gem_control_plane.git_source_setup` | write | universal | Begin the nonce-bound GitHub source connection flow for the current workspace. |
 | `gem.git_source_status` | `gem_query.git_source_status` | read | universal | Read Git source binding, policy, import, preview, and allowed-action state for a Gem. |
 | `gem.init` | `gem_control_plane.init` | write | universal | Create a Gem project at a visible library/<name>.gem path. |
-| `gem.inspect` | `gem_query.inspect` | read | universal | Inspect Gem release readiness, bindings, secrets, and setup checks. Thumbnail image bytes are omitted by default; pass include_thumbnail=true to include them. |
+| `gem.inspect` | `gem_query.inspect` | read | universal | Inspect Gem release readiness, bindings, secrets, and setup checks. |
 | `gem.job_cancel` | `gem_control_plane.job_cancel` | write | universal | Stop a job started by job_start, naming the execution_id it returned. This is NOT run_cancel, which cancels a durable bounded Run by run_id — two different objects that share a word. Writes a durable audit row before cancelling. |
 | `gem.job_start` | `gem_control_plane.job_start` | write | universal | Start one of a Gem's declared jobs. Writes a durable audit row before starting, and returns the request id that row is filed under. |
-| `gem.link_create` | `gem_control_plane.link_create` | write | universal | Create a Link. It follows each newer ready Version by default and needs no version_id; pass stick_to_latest_version=false plus version_id to pin it to one Version. |
-| `gem.link_revoke` | `gem_control_plane.link_revoke` | destructive | universal | Revoke one explicit Link. |
-| `gem.link_rotate` | `gem_control_plane.link_rotate` | destructive | universal | Rotate the URL token for one explicit Link. |
-| `gem.link_set_access` | `gem_control_plane.link_set_access` | write | universal | Update the access policy for one explicit Link. |
-| `gem.link_set_notifications` | `gem_control_plane.link_set_notifications` | write | universal | Update view notifications for one explicit Link. |
-| `gem.link_set_version` | `gem_control_plane.link_set_version` | write | universal | Move one explicit Link to one explicit Version; forward publishes are scanned, while rollback is allowed only to an older Version previously served by that Link. |
-| `gem.links_list` | `gem_query.links_list` | read | universal | List published links for a Gem. |
+| `gem.job_status` | `gem_query.job_status` | read | universal | Read the pending or terminal result for one job started by job_start. Supply the exact deployment_id and execution_id returned by that call. The result remains available after the short-lived status cache expires. |
 | `gem.logs` | `gem_query.logs` | read | universal | Read server-side Gem runtime logs with filters. |
-| `gem.public_tool_delegation_enable` | `gem_control_plane.public_tool_delegation_enable` | write | universal | Enable one bounded anonymous public-tool delegation for a Link-bound Gem tool. |
+| `gem.public_tool_delegation_enable` | `gem_control_plane.public_tool_delegation_enable` | write | universal | Enable one bounded anonymous public-tool delegation for a Gem tool on one Share. |
 | `gem.public_tool_delegation_revoke` | `gem_control_plane.public_tool_delegation_revoke` | destructive | universal | Revoke one bounded anonymous public-tool delegation. |
-| `gem.release_create` | `gem_control_plane.release_create` | write | universal | Create or reuse a hosted Release for one Version without changing Links. |
+| `gem.release_change_apply` | `gem_control_plane.release_change_apply` | write | universal | Save one Release change for selected Viewer Shares, schedules, and event rules. The change affects future viewers and work only. |
+| `gem.release_change_get` | `gem_query.release_change_get` | read | universal | Read one saved Release change and the delivery state of its targets. |
+| `gem.release_change_resume` | `gem_control_plane.release_change_resume` | write | universal | Resume one saved Release change for targets that are safe to retry. |
+| `gem.release_create` | `gem_control_plane.release_create` | write | universal | Create or reuse a hosted Release for one Version without changing Shares. |
 | `gem.release_get` | `gem_query.release_get` | read | universal | Inspect one Release and its attempts. |
 | `gem.release_retry` | `gem_control_plane.release_retry` | write | universal | Retry a failed or revoked logical Release with the same Version and Release identity; every retry key keeps its own durable result, active attempts are rejected, and stale pending reservations can recover after the orphan timeout. |
 | `gem.releases_list` | `gem_query.releases_list` | read | universal | List logical hosted Releases. |
 | `gem.resolve_safe_bindings` | `gem_control_plane.resolve_safe_bindings` | write | universal | Resolve deterministic safe bindings for a ready Gem build. |
 | `gem.run_cancel` | `gem_control_plane.run_cancel` | destructive | universal | Cancel one running Gem execution when supported. |
 | `gem.run_get` | `gem_query.run_get` | read | universal | Inspect one bounded Gem execution. |
+| `gem.run_recover` | `gem_control_plane.run_recover` | destructive | universal | Recover one stuck Gem job by reusing its saved admission after a current safe recovery plan is checked. |
+| `gem.run_recovery_preview` | `gem_query.run_recovery_preview` | read | universal | Preview recovery for a stuck Gem job whose provider create is known not to have succeeded. |
 | `gem.runs_list` | `gem_query.runs_list` | read | universal | List bounded server Gem executions. |
 | `gem.runtime_restart` | `gem_control_plane.runtime_restart` | destructive | universal | Restart the machine a serverful Gem serves from. The usual remedy for a runtime that has wedged, and far cheaper than republishing the Gem. In-flight requests are dropped. |
 | `gem.runtime_start` | `gem_control_plane.runtime_start` | write | universal | Start the machine a serverful Gem serves from, without waiting for a visitor request to wake it. |
-| `gem.runtime_stop` | `gem_control_plane.runtime_stop` | destructive | universal | Stop the machine a serverful Gem serves from, right now. This is not an off switch: the platform starts the machine again on the next visitor request. Use it to clear a wedged runtime, not to take a Gem offline — revoke its Link for that. |
+| `gem.runtime_stop` | `gem_control_plane.runtime_stop` | destructive | universal | Stop the machine a serverful Gem serves from, right now. This is not an off switch: the platform starts the machine again on the next visitor request. Use it to clear a wedged runtime, not to take a Gem offline. Revoke its Shares for that. |
 | `gem.schedule_arm` | `gem_control_plane.schedule_arm` | write | universal | Arm one declared Gem job schedule. |
 | `gem.schedule_pause` | `gem_control_plane.schedule_pause` | write | universal | Pause one declared Gem job schedule. |
 | `gem.schedule_resume` | `gem_control_plane.schedule_resume` | write | universal | Resume one declared Gem job schedule. |
 | `gem.schedule_run_now` | `gem_control_plane.schedule_run_now` | write | universal | Run one active Gem job schedule now. |
+| `gem.schedule_target_set` | `gem_control_plane.schedule_target_set` | write | universal | Select one ready Release for future runs of one Gem schedule. A Share Version change does not change this target. |
 | `gem.schedules_list` | `gem_query.schedules_list` | read | universal | List a Gem's declared job schedules and their current runtime state. |
 | `gem.security_scan` | `gem_control_plane.security_scan` | write | universal | Run a Gem security scan. |
 | `gem.status` | `gem_query.deployment_status` | read | universal | Read Gem deployment status, checks, runtime runs, and recent logs. |
 | `gem.store_secret` | `gem_control_plane.store_secret` | write | universal | Store a user-supplied Gem secret value server-side. |
-| `gem.upsert_binding` | `gem_control_plane.upsert_binding` | write | universal | Bind a declared Gem need to an approved platform resource. A generic tool target uses the exact unique visible wrapper and unchanged plain subtool as target_resource_ref. A tool role may also use the expected binding-set version and hash with a complete binding_choices map of opaque connection_ref values read from gem.inspect. A Gem has one set of tool bindings: its preview builds and its releases use it alike. |
-| `gem.validate` | `gem_query.validate` | read | universal | Enqueue a read-only hosted compile of the current Gem source. Returns hosted_job_id immediately. Poll gem.build_job until queued, pending, running, succeeded, failed, or expired. Never creates a durable Build, Version, Release, or Link change. Does not accept force. |
+| `gem.upsert_binding` | `gem_control_plane.upsert_binding` | write | universal | Bind a declared Gem need to an approved platform resource. Keep an existing generic tool target exactly as returned by Gem inspection. New tool roles use the expected binding-set version and hash with a complete binding_choices map of opaque connection_ref values read from gem.inspect. A direct action call name is not a binding target. A Gem has one set of tool bindings: its preview builds and its releases use it alike. |
+| `gem.validate` | `gem_query.validate` | read | universal | Enqueue a read-only hosted compile of the current Gem source. Returns hosted_job_id immediately. Poll gem.build_job until queued, pending, running, succeeded, failed, or expired. Never creates a durable Build, Version, Release, or Share change. Does not accept force. |
 | `gem.version_diff` | `gem_query.version_diff` | read | universal | Compare two frozen Gem Versions. |
 | `gem.version_get` | `gem_query.version_get` | read | universal | Inspect one frozen Gem Version. |
-| `gem.version_preview` | `gem_control_plane.version_preview` | write | universal | Open or provision an isolated preview for one Version without changing Links. |
-| `gem.version_restore` | `gem_control_plane.version_restore` | write | universal | Restore one Version into Current as a new Edit without changing Links. |
+| `gem.version_preview` | `gem_control_plane.version_preview` | write | universal | Open or provision an isolated preview for one Version without changing Shares. |
+| `gem.version_restore` | `gem_control_plane.version_restore` | write | universal | Restore one Version into Current as a new Edit without changing Shares. |
 | `gem.version_retry` | `gem_control_plane.version_retry` | write | universal | Re-queue the build of a Version that failed and never sealed a Build, keeping the same Version identity and source snapshot. Available for every Gem, whether its source is Uru or GitHub. Only a failed Version qualifies, and a build already in flight is refused. |
-| `gem.version_save` | `gem_control_plane.version_save` | write | universal | Save Current as a frozen Version without changing Links. |
+| `gem.version_save` | `gem_control_plane.version_save` | write | universal | Save Current as a frozen Version without changing Shares. |
 | `gem.versions_list` | `gem_query.versions_list` | read | universal | List frozen Gem Versions. |
 
 ## secrets
@@ -127,15 +122,15 @@ gated by workspace configuration.
 ## When a tool is not visible
 
 Tool visibility derives from GRANTS, not from an environment flag. If an
-operation listed above is absent from your client's tool list:
+operation listed above is absent from `tools.search`:
 
-1. Call `search_tools` — the proxy-native search covers platform tools
-   plus every connected namespace, and returns the exact tool name.
-2. Check the workspace grant for the operation's family. An operation you
-   lack a grant for is hidden deliberately, not broken.
-3. Platform-internal operations are never exposed over MCP by design;
-   `availability` above tells you which those are.
+1. Call `tools.search({ query })` inside the fixed Executor `execute` tool. It
+   searches permitted platform operations and connected actions, and returns
+   exact paths.
+2. Call `tools.describe.tool({ path })` for the selected path. Then call
+   `tools.<path>(input)` with the returned input rules.
+3. Check the exact workspace or Gem binding when the action is hidden.
+   Search cannot add access. Platform-internal operations stay hidden.
 
-Execution still works through the `platform` namespace passthrough even
-when a tool is absent from `tools/list`, so a missing entry is a
-discovery problem rather than a capability one.
+Each action keeps its exact connection and account. Use an explicit
+choice or reviewed Gem binding. Do not select an account by list order.

@@ -24,10 +24,10 @@
         },
         {
             "name": "configure-agent",
-            "prompt": "Create a reusable weekly-report Prompt, update our finance Context, and attach both to a new finance Agent.",
-            "expectedBehavior": "Activate uru-prompts, uru-context, and uru-agents. Create or update the reusable Prompt and durable Context, resolve their identities, and attach both to the governed Agent.",
-            "expectedResult": "The Prompt, Context, and Agent identities, the Prompt variables, the changed Context facts, and the ordered Agent attachments.",
-            "fixture": "An authenticated Uru review workspace with an existing finance Context and permission to create Prompts and Agents."
+            "prompt": "Update our finance notes file and attach it to a new finance Agent.",
+            "expectedBehavior": "Activate uru-library and uru-agents. Update the Library file, resolve its identity, and attach it to the governed Agent.",
+            "expectedResult": "The file and Agent identities, the changed file text, and the Agent's linked items.",
+            "fixture": "An authenticated Uru review workspace with an existing finance notes file and permission to create Agents."
         },
         {
             "name": "report-friction",

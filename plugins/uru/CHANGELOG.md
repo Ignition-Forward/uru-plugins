@@ -2,6 +2,27 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.1 - 2026-12-08
+
+- Quote the `uru-gems` Skill description, so its frontmatter parses and the
+  Skill keeps its name and description. 0.6.0 failed plugin validation on it.
+
+## 0.6.0 - Prepared 2026-10-12
+
+- Each Skill is now a short pointer. It names the skill and tells the agent to
+  read the full text with the Uru MCP `skills` tool, so the text is always the
+  current text of the Uru release. The plugin no longer carries Skill
+  references or Gem templates.
+- Use raw Executor action values and structured thrown errors.
+- Inspect up to twenty actions with `tools.search.describe({ paths })`.
+- List permitted connections from the `namespaces` of `tools.search({})`, and
+  follow `next`. `tools.executor.integrations.list` is removed.
+- Follow complete search pages with ten default matches and short input types.
+- Separate Gem operation publication from approval of an individual call.
+- Explain Gem settings storage, Dataset use, and active job visibility.
+- Prepare CLI 0.6.2 compatibility. Publish only after the matching server and
+  SDK versions pass their release checks.
+
 ## 0.5.1 - 2026-10-09
 
 - Use the fixed public Executor with `execute` and `skills`.

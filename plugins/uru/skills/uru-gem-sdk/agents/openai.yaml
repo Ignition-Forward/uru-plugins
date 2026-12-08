@@ -1,0 +1,13 @@
+interface:
+    display_name: 'Uru Gem SDK'
+    short_description: 'Write Gem code with the Uru SDK and CLI'
+    default_prompt: 'Use $uru-gem-sdk to change this Gem with @uru-intelligence/app and the uru CLI.'
+dependencies:
+    tools:
+        - type: 'mcp'
+          value: 'uru'
+          description: 'Uru workspace tools'
+          transport: 'streamable_http'
+          url: 'https://mcp.uruintelligence.com/mcp'
+policy:
+    allow_implicit_invocation: true

@@ -20,29 +20,34 @@ correct account and workspace.
 
 ## App and server support
 
-The Gem starter uses `@uru-intelligence/app@2.2.4`. Its examples need this
-package version or later. The package is public on npm. Install it in the Gem
-project. A build that reads `packages/app` from this repository does not prove
-that the published package works.
+The Gem starter that the `uru-gems` skill serves through the `skills` tool pins
+`@uru-intelligence/app@2.4.0` for named Gem storage and the shared storage scope.
+Version 2.4.0 is public as npm `latest`. The protected app release workflow
+[published and verified the public archive](https://github.com/Ignition-Forward/uru-workspace-platform/actions/runs/46799210553).
+Before shipping the starter, install it in a clean Gem project and run its build.
+A build that reads this repository's `packages/app` is not a public install test.
 
-The server must provide the named Gem calls in the [operations
-reference](skills/uru-gems/references/operations.md). Share and recovery flows
-need `sharing.share_create`, `sharing.share_update`,
-`sharing.share_set_consents`, `sharing.item_shares`, `gem.run_recover`, and
-`gem.run_recovery_preview`. A server that lacks a needed call does not
+The server must provide the named Gem calls in the operations reference of the
+`uru-gems` skill (read it with the `skills` tool:
+`{ "app": "uru", "name": "uru-gems", "file": "references/operations.md" }`). Share and recovery flows
+need `shares.create`, `shares.update`, `shares.list`,
+`gems.run_recover`, and `gems.run_recovery_preview`. A server that lacks a needed call does not
 support that flow.
 
 ## CLI compatibility
 
-The CLI commands in Uru plugin 0.5.1 need `@uru-intelligence/cli` 0.6.1 or
-later. Versions before 0.6.1 are not supported for these commands. The CLI is
-optional. The plugin's MCP tools need no local CLI or source repository. They
+The CLI commands prepared for Uru plugin 0.6.0 need `@uru-intelligence/cli` 0.6.2 or
+later. Version 0.6.2 is public as npm `latest` and `next`, with a
+[verified archive](https://github.com/Ignition-Forward/uru-workspace-platform/actions/runs/38308232949).
+Production serves the new Executor interface. The CLI is optional.
+The plugin's MCP tools need no local CLI or source repository. They
 use the Uru server after OAuth login.
 
-Install CLI 0.6.1 from npm before you use CLI commands:
+Install CLI 0.6.2 explicitly from npm before using these commands.
+Use a server that supports this Executor interface:
 
 ```sh
-npm install --global @uru-intelligence/cli@0.6.1
+npm install --global @uru-intelligence/cli@0.6.2
 uru --version
 uru login
 uru auth status
@@ -53,11 +58,11 @@ The CLI uses OAuth. Do not paste an Uru key into source or command history.
 ## Tool discovery
 
 Call `tools.search({ query })` inside the fixed Executor `execute` tool. Use
-`tools.describe.tool({ path })` for the returned path and input rules. Then
+`tools.search.describe({ paths: [path] })` for the returned path and input rules. Then
 call the exact `tools.<path>(input)` path. Check the exact account and
-workspace. Use `tools.executor.integrations.list({})` to list permitted
-integration groups. Read its raw page fields, `items`, `total`, `hasMore`, and
-`nextOffset`, and use `nextOffset` when `hasMore` is true. Ask for an account
+workspace. To list the permitted connections, call `tools.search({})` and read
+its `namespaces`: each connection on the page once, with its app and account.
+Pass `next` to `tools.search` until `next` is `null`. Ask for an account
 choice when the permitted accounts remain unclear. Do not read private mail or
 calendars merely to describe available tools.
 

@@ -3,15 +3,21 @@
 This plugin gives Claude, ChatGPT, and Codex the same Uru Skills and the same
 remote Uru MCP connection.
 
+Each Skill in the plugin is a short pointer: its name, when to use it, and one
+step that reads the full text with the Uru MCP `skills` tool. Uru serves the
+current text, so a new Uru release updates the Skills with no new plugin
+version.
+
 It contains these customer Skills:
 
 - `uru-gems`
 - `uru-datasets`
 - `uru-library`
-- `uru-context`
+- `uru-home`
+- `uru-skills`
 - `uru-agents`
-- `uru-prompts`
 - `uru-friction`
+- `uru-automations`
 
 ## Claude Code
 
@@ -46,7 +52,7 @@ codex plugin add uru@uru
 The public OpenAI Plugins Directory uses a separate OpenAI review and publish
 flow. One approved listing works in supported ChatGPT and Codex surfaces.
 
-CLI examples in plugin 0.5.1 need Uru CLI 0.6.1 or later. See
+CLI examples in plugin 0.6.0 need Uru CLI 0.6.2 or later. See
 [SETUP.md](SETUP.md#cli-compatibility).
 
 ## Authentication
@@ -58,9 +64,9 @@ Claude does not open the login flow. Codex or ChatGPT opens its supported
 connection flow.
 
 The public MCP surface uses fixed entry tools. Use `tools.search` inside
-`execute`, then `tools.describe.tool` and the exact returned
-`tools.<path>(input)` call. Use `tools.executor.integrations.list({})` for
-permitted integration groups.
+`execute`, then `tools.search.describe({ paths: [path] })` and the exact returned
+`tools.<path>(input)` call. Read the `namespaces` of `tools.search({})` for
+the permitted connections, and pass `next` to `tools.search` until it is `null`.
 
 See [SETUP.md](SETUP.md) for first-use checks.
 

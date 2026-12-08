@@ -1,7 +1,7 @@
 interface:
-    display_name: 'Uru Context'
-    short_description: 'Maintain durable Uru workspace knowledge'
-    default_prompt: 'Use $uru-context to find and update the relevant durable workspace knowledge.'
+    display_name: 'Uru Home'
+    short_description: 'Arrange Home, pins, Timeline, Focus and Activity'
+    default_prompt: 'Use $uru-home to pin items, arrange Home widgets, set Timeline rules, or read Focus and Activity.'
 dependencies:
     tools:
         - type: 'mcp'

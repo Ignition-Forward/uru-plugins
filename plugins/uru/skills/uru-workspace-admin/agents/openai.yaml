@@ -1,7 +1,7 @@
 interface:
-    display_name: 'Uru Prompts'
-    short_description: 'Build reusable prompts in the Uru Library'
-    default_prompt: 'Use $uru-prompts to find or create a reusable prompt for this task.'
+    display_name: 'Uru Workspace Admin'
+    short_description: 'Audit, rules and setup for Uru workspace admins'
+    default_prompt: 'Use $uru-workspace-admin to read the activity record, export it, or explain the workspace rules.'
 dependencies:
     tools:
         - type: 'mcp'

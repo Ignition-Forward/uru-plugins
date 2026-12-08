@@ -1,0 +1,13 @@
+interface:
+    display_name: 'Uru Workflows'
+    short_description: 'Make, run, watch and fix Uru workflows'
+    default_prompt: 'Use $uru-automations to make, run, check or fix this Uru workflow.'
+dependencies:
+    tools:
+        - type: 'mcp'
+          value: 'uru'
+          description: 'Uru workspace tools'
+          transport: 'streamable_http'
+          url: 'https://mcp.uruintelligence.com/mcp'
+policy:
+    allow_implicit_invocation: true

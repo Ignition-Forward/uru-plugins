@@ -1,0 +1,13 @@
+interface:
+    display_name: 'Uru Skills'
+    short_description: 'Make, change and control Uru Library skills'
+    default_prompt: 'Use $uru-skills to make, change, version, or control where an Uru Library skill loads.'
+dependencies:
+    tools:
+        - type: 'mcp'
+          value: 'uru'
+          description: 'Uru workspace tools'
+          transport: 'streamable_http'
+          url: 'https://mcp.uruintelligence.com/mcp'
+policy:
+    allow_implicit_invocation: true

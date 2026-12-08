@@ -15,6 +15,21 @@
                 "Find a file in my downloads folder."
             ]
         },
+        "uru-home": {
+            "positive": [
+                "Pin this Gem to my Home.",
+                "Make a Board prep widget on my Home and pin these three files into it.",
+                "Pin the Q3 report for Dana so it shows on her Home.",
+                "Show me what was shared with me lately in my Home Focus.",
+                "Add a Timeline rule that shows the sales dashboard every Monday morning.",
+                "Move Activity to the top of my Home and make it two rows tall."
+            ],
+            "negative": [
+                "Add this file to my Library favorites.",
+                "Pin this message in the Slack channel.",
+                "Change my macOS home folder."
+            ]
+        },
         "uru-datasets": {
             "positive": [
                 "Query this Uru Dataset by status.",
@@ -33,9 +48,9 @@
             "positive": [
                 "Find the latest Acme brief in my Uru Library.",
                 "Move this Library item into the client folder.",
-                "Share this Context with the finance team.",
+                "Share this file with the finance team.",
                 "Create a Collection and share it with a client.",
-                "Show backlinks for this Prompt.",
+                "Show backlinks for this skill.",
                 "Who opened the board pack I sent last week?",
                 "Find Dana's email address in my Uru contacts."
             ],
@@ -45,46 +60,32 @@
                 "Explain what a backlink is in general."
             ]
         },
-        "uru-context": {
+        "uru-skills": {
             "positive": [
-                "Update our durable customer Context.",
-                "Save this decision for future Uru threads.",
-                "Attach this Context to the sales Agent.",
-                "Remove the old pricing fact from Context.",
-                "Create a workspace-default Context."
+                "Make a skill that writes our weekly client update.",
+                "Turn off this skill in my chats.",
+                "Block the old-onboarding skill for the workspace.",
+                "Show the version history of the house-style skill.",
+                "Add a template file to the proposal skill."
             ],
             "negative": [
-                "Summarize this text without saving it.",
-                "Change a Prompt template.",
-                "Write a local Markdown note."
+                "Explain what a skill is in general.",
+                "Install a VS Code extension.",
+                "Write a Python function."
             ]
         },
         "uru-agents": {
             "positive": [
                 "Create an Uru finance Agent.",
                 "Change this Agent's system prompt.",
-                "Show which Contexts this Agent uses.",
-                "Attach this Prompt to the Agent.",
+                "Show which skills and files this Agent links.",
+                "Attach this skill to the Agent.",
                 "Archive the old Uru Agent."
             ],
             "negative": [
                 "Spawn a coding subagent for this task.",
                 "Explain AI agents in general.",
                 "Write a character biography."
-            ]
-        },
-        "uru-prompts": {
-            "positive": [
-                "Create a reusable Uru Prompt for weekly reports.",
-                "Improve this Prompt in my Library.",
-                "Add variables to this Uru Prompt.",
-                "Find our customer interview Prompt.",
-                "Attach this Prompt to the Agent."
-            ],
-            "negative": [
-                "Answer this one-time question.",
-                "Edit a Context block.",
-                "Write a system prompt only in this chat."
             ]
         },
         "uru-friction": {
@@ -99,6 +100,48 @@
                 "GitHub is down.",
                 "My laptop is slow.",
                 "This third-party website changed its layout."
+            ]
+        },
+        "uru-automations": {
+            "positive": [
+                "Make an Uru automation that summarizes my new support emails every morning.",
+                "Why did my automation's last run fail?",
+                "Fix the failed step in this Uru automation.",
+                "Give this automation step access to the Dataset tools.",
+                "Add an approval step before this automation sends the email."
+            ],
+            "negative": [
+                "Write a cron expression for every Monday at 9.",
+                "Set up a GitHub Actions workflow.",
+                "Schedule a refresh job inside this Gem."
+            ]
+        },
+        "uru-gem-sdk": {
+            "positive": [
+                "Add a server function to this Gem repo with @uru-intelligence/app.",
+                "Link this folder to my Uru Gem and push the change.",
+                "Show the signed-in viewer in my Gem's React code.",
+                "Use the Uru AI provider in this Gem's server code.",
+                "Pull my Gem's source with the uru CLI, fix the bug, and save a Version."
+            ],
+            "negative": [
+                "Build me a dashboard Gem in Uru chat.",
+                "Share this Gem with my client.",
+                "Write a Python script that reads a CSV."
+            ]
+        },
+        "uru-workspace-admin": {
+            "positive": [
+                "Export the activity log of this workspace as CSV.",
+                "Make Dana an Auditor of the client workspace.",
+                "Turn on approval before a Gem opens to anyone with the link.",
+                "Give me the software parts list of this Gem for the client's security review.",
+                "Hand Sam's Gems and files over to Lee."
+            ],
+            "negative": [
+                "Share this report with Dana.",
+                "Fix the build error in my Gem.",
+                "Show my GitHub audit log."
             ]
         }
     }

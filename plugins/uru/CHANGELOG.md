@@ -2,6 +2,13 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.2 - 2026-12-09
+
+- Update the `uru-agents`, `uru-friction` and `uru-workspace-admin` Skill
+  descriptions, so they name Agent tool rules, Needs and helper choice,
+  workspace tool rules and account approvals, and report only a block that the
+  agent cannot fix.
+
 ## 0.6.1 - 2026-12-08
 
 - Quote the `uru-gems` Skill description, so its frontmatter parses and the

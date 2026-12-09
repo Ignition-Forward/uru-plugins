@@ -1,7 +1,7 @@
 interface:
     display_name: 'Uru Friction'
-    short_description: 'Report Uru product friction immediately'
-    default_prompt: 'Use $uru-friction to report the Uru product problem and continue with a safe path.'
+    short_description: 'Report an Uru block you cannot fix'
+    default_prompt: 'Use $uru-friction to report the Uru block you cannot fix and continue with a safe path.'
 dependencies:
     tools:
         - type: 'mcp'

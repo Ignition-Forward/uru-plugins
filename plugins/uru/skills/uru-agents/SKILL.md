@@ -1,6 +1,6 @@
 ---
 name: uru-agents
-description: Create, inspect, and change Uru Agents and their Library resources. Use for Agent identity, instructions, behavior, tools, access, or linked skills and files.
+description: Create, inspect, and change Uru Agents and their Library resources. Use for Agent identity, instructions, behavior, tool rules, Needs, helper choice, access, or linked skills and files.
 ---
 
 # Uru Agents

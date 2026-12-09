@@ -1,6 +1,6 @@
 ---
 name: uru-friction
-description: Report Uru product friction as soon as it appears. Use for failed tools, blocked work, unclear guidance, inaccessible data, missing capability, confusing behavior, or unnecessary steps in Uru.
+description: Report an Uru tool, guide or environment that blocks your work when you cannot fix it yourself. Use for a tool that fails for a cause outside your control, data you should see but cannot, a documented workflow that does not work, or a missing capability that stops the task.
 ---
 
 # Uru Friction

@@ -1,6 +1,6 @@
 ---
 name: uru-workspace-admin
-description: Help a workspace Owner, Admin or Auditor with the activity record and its export, Auditors, workspace tool rules, account approvals, Gem approval and link rules, Gem parts lists, hand-over, workspace setup, and Organization roll-up reads.
+description: Help a workspace Owner, Admin or Auditor with the activity record and its export, Auditors, workspace tool rules, account approvals, Admin Items and Block, who pays for chat, spending limits, teams and invitations, Gem approval and link rules, Gem parts lists, hand-over, workspace setup, and Organization roll-up reads.
 ---
 
 # Uru workspace admin

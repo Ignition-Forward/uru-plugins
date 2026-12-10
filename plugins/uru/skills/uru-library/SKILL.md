@@ -1,6 +1,6 @@
 ---
 name: uru-library
-description: Find, read, organize, link, share, version, and distribute work in the Uru Library. Use for Library paths, backlinks, sharing, what was shared with you, contacts, Distribution results, comments, labels, or Bundles.
+description: Find, read, organize, link, share, version, and distribute work in the Uru Library. Use for Library paths, backlinks, sharing, what was shared with you, contacts, Distribution results, comments, labels, Bundles, or plugins.
 ---
 
 # Uru Library

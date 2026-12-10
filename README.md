@@ -18,6 +18,8 @@ It contains these customer Skills:
 - `uru-agents`
 - `uru-friction`
 - `uru-automations`
+- `uru-gem-sdk`
+- `uru-workspace-admin`
 
 ## Claude Code
 

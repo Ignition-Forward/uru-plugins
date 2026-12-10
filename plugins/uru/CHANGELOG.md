@@ -2,6 +2,12 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.3 - 2026-12-10
+
+- Update the `uru-workspace-admin` Skill description, so it also names Admin
+  Items and Block, who pays for chat, spending limits, teams and invitations.
+- Update the `uru-library` Skill description, so it also names plugins.
+
 ## 0.6.2 - 2026-12-09
 
 - Update the `uru-agents`, `uru-friction` and `uru-workspace-admin` Skill

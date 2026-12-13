@@ -2,6 +2,11 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.4 - 2026-12-10
+
+- SETUP.md says that the Gem starters pin `@uru-intelligence/app@3.0.0`, the
+  public npm `latest`.
+
 ## 0.6.3 - 2026-12-10
 
 - Update the `uru-workspace-admin` Skill description, so it also names Admin

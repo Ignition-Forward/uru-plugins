@@ -21,9 +21,9 @@ correct account and workspace.
 ## App and server support
 
 The Gem starter that the `uru-gems` skill serves through the `skills` tool pins
-`@uru-intelligence/app@2.4.0` for named Gem storage and the shared storage scope.
-Version 2.4.0 is public as npm `latest`. The protected app release workflow
-[published and verified the public archive](https://github.com/Ignition-Forward/uru-workspace-platform/actions/runs/46799210553).
+`@uru-intelligence/app@3.0.0`. Version 3.0.0 is public as npm `latest`. The
+protected app release workflow
+[published and verified the public archive](https://github.com/Ignition-Forward/uru-workspace-platform/actions/runs/48509357459).
 Before shipping the starter, install it in a clean Gem project and run its build.
 A build that reads this repository's `packages/app` is not a public install test.
 

@@ -1,0 +1,11 @@
+{
+    "format": "uru.gem-values",
+    "version": 1,
+    "values": {
+        "site_name": "Uru Website",
+        "tagline": "Say in one line what you do and who it is for.",
+        "about": "Use this space for a short story: what you offer, how you work and why people choose you.",
+        "brand_color": "#2563eb",
+        "cta_label": "Get in touch"
+    }
+}

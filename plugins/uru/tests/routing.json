@@ -7,7 +7,8 @@
                 "Fix the current Gem and publish the verified Version.",
                 "Add a server route to this Uru app.",
                 "Create a shareable interactive dashboard.",
-                "Roll this Gem Link back to the last working Version."
+                "Roll this Gem Link back to the last working Version.",
+                "Start a new intake and status app for our client."
             ],
             "negative": [
                 "Create a normal PowerPoint deck.",

@@ -3,10 +3,10 @@
 This plugin gives Claude, ChatGPT, and Codex the same Uru Skills and the same
 remote Uru MCP connection.
 
-Each Skill in the plugin is a short pointer: its name, when to use it, and one
-step that reads the full text with the Uru MCP `skills` tool. Uru serves the
-current text, so a new Uru release updates the Skills with no new plugin
-version.
+The plugin includes the instructions, references and templates for each Skill.
+Update the plugin to get new instructions. Uru still supplies live data and
+checks access. The plugin checks the workspace's list of permitted Skills
+before use. Blocking a Skill cannot remove files you already downloaded.
 
 It contains these customer Skills:
 

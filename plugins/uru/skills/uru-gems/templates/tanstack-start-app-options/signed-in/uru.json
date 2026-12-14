@@ -1,0 +1,61 @@
+{
+    "schema": "uru.gem.v2",
+    "schemaVersion": 2,
+    "name": "Team Portal",
+    "description": "Signed-in hosted app starter: the viewer, three roles, one role-filtered Dataset, an admin settings page, a people page and an audit record.",
+    "framework": "tanstack_start",
+    "entry": "src/routes/index.tsx",
+    "servingMode": "top_level_app",
+    "viewer": {
+        "mode": "app",
+        "safeArea": "viewer"
+    },
+    "runtimeIntent": {},
+    "bindings": {
+        "datasets": [
+            "REPLACE_WITH_TEAM_DATASET_ID"
+        ],
+        "tools": {},
+        "ai_models": [],
+        "personas": [],
+        "secrets": [],
+        "external_connections": []
+    },
+    "capabilities": {
+        "queries": [],
+        "actions": {},
+        "jobs": {}
+    },
+    "dataset_mutation_allowed": true,
+    "storage": true,
+    "roles": [
+        {
+            "key": "member",
+            "label": "Member",
+            "default": true,
+            "assignable": true,
+            "datasets": {
+                "REPLACE_WITH_TEAM_DATASET_ID": "read"
+            },
+            "storage": "read"
+        },
+        {
+            "key": "lead",
+            "label": "Lead",
+            "assignable": true,
+            "datasets": {
+                "REPLACE_WITH_TEAM_DATASET_ID": "write"
+            },
+            "storage": "read"
+        },
+        {
+            "key": "admin",
+            "label": "Admin",
+            "managesPeople": true,
+            "datasets": {
+                "REPLACE_WITH_TEAM_DATASET_ID": "write"
+            },
+            "storage": "write"
+        }
+    ]
+}

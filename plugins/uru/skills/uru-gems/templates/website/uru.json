@@ -1,0 +1,24 @@
+{
+    "schema": "uru.gem.v2",
+    "schemaVersion": 2,
+    "name": "Uru Website",
+    "description": "React website starter with a hero, features and a contact section. No data, sign-in, jobs or server part.",
+    "framework": "react",
+    "entry": "main.tsx",
+    "servingMode": "static_prerender",
+    "runtimeIntent": {},
+    "bindings": {
+        "datasets": [],
+        "tools": {},
+        "ai_models": [],
+        "personas": [],
+        "secrets": {},
+        "external_connections": []
+    },
+    "capabilities": {
+        "queries": [],
+        "actions": {},
+        "jobs": {}
+    },
+    "dataset_mutation_allowed": false
+}

@@ -1,0 +1,24 @@
+{
+    "schema": "uru.gem.v2",
+    "schemaVersion": 2,
+    "name": "Uru Data App",
+    "description": "React data app starter: a table, totals and an add-row form over its own Dataset. No sign-in, jobs or server part.",
+    "framework": "react",
+    "entry": "main.tsx",
+    "servingMode": "static_prerender",
+    "runtimeIntent": {},
+    "bindings": {
+        "datasets": ["00000000-0000-4000-8000-00000000da7a"],
+        "tools": {},
+        "ai_models": [],
+        "personas": [],
+        "secrets": {},
+        "external_connections": []
+    },
+    "capabilities": {
+        "queries": [],
+        "actions": {},
+        "jobs": {}
+    },
+    "dataset_mutation_allowed": true
+}

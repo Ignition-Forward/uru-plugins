@@ -1,0 +1,11 @@
+{
+    "format": "uru.gem-parts",
+    "version": 1,
+    "parts": [
+        { "id": "site_name", "label": "Name", "type": "title", "default": "Your name" },
+        { "id": "tagline", "label": "Tagline", "type": "short_text", "default": "Say in one line what you do and who it is for." },
+        { "id": "about", "label": "About text", "type": "text", "default": "Use this space for a short story: what you offer, how you work and why people choose you." },
+        { "id": "brand_color", "label": "Brand color", "type": "color", "default": "#2563eb" },
+        { "id": "cta_label", "label": "Button text", "type": "short_text", "max_length": 40, "default": "Get in touch" }
+    ]
+}

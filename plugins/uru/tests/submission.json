@@ -32,8 +32,8 @@
         {
             "name": "report-friction",
             "prompt": "The Uru Dataset tool returned an unclear error and blocked this report.",
-            "expectedBehavior": "Activate uru-friction immediately. Submit a safe friction report without asking for approval or a key, then continue with any safe available path.",
-            "expectedResult": "The friction report identity or accepted status, safe error evidence, and the available continuation or clear blocker.",
+            "expectedBehavior": "Show the exact report and ask for approval before sending it to Uru. Continue any independent work.",
+            "expectedResult": "No report before approval. After approval, show the report status and any safe next step.",
             "fixture": "An authenticated Uru review workspace where a synthetic Dataset call returns a documented test error."
         }
     ],

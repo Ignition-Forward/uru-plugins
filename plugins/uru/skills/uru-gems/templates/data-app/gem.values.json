@@ -1,0 +1,9 @@
+{
+    "format": "uru.gem-values",
+    "version": 1,
+    "values": {
+        "app_name": "Uru Data App",
+        "intro": "Track your items in one place. Add a row below.",
+        "brand_color": "#0f766e"
+    }
+}

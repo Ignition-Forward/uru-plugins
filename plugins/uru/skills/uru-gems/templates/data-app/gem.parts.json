@@ -1,0 +1,9 @@
+{
+    "format": "uru.gem-parts",
+    "version": 1,
+    "parts": [
+        { "id": "app_name", "label": "Name", "type": "title", "default": "Your data app" },
+        { "id": "intro", "label": "Intro", "type": "short_text", "default": "Track your items in one place. Add a row below." },
+        { "id": "brand_color", "label": "Brand color", "type": "color", "default": "#0f766e" }
+    ]
+}

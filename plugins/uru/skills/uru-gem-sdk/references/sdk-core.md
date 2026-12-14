@@ -1,0 +1,238 @@
+# SDK core
+
+## Contents
+
+- [Install](#install)
+- [Server context](#server-context)
+- [Browser client](#browser-client)
+- [Viewer and sign-in](#viewer-and-sign-in)
+- [People and roles](#people-and-roles)
+- [Connections](#connections)
+- [AI](#ai)
+- [Analytics and Speed Insights](#analytics-and-speed-insights)
+- [Errors and retries](#errors-and-retries)
+- [Server functions](#server-functions)
+
+`@uru-intelligence/app` is the one package a Gem's code uses to reach Uru.
+This page names the main calls. The package `README.md` in
+`node_modules/@uru-intelligence/app/` is the full reference for the
+installed version.
+
+## Install
+
+- `npm install @uru-intelligence/app` (or `bun add`). ESM only, no runtime
+  dependencies, Node.js 22.12.0 or later, and Cloudflare Workers.
+- Pin an exact version. The public surface includes
+  `createUruServerContext`, `createUruAppRuntimeClient`,
+  `createUruBackgroundJobCoordinator`, `createUruUploadsContext`,
+  `createUruStorageContext`, `UruAppRuntimeError`, the exports of
+  `@uru-intelligence/app/react`, `@uru-intelligence/app/ai`,
+  `@uru-intelligence/app/analytics` (with `/react` and `/server`) and
+  `@uru-intelligence/app/speed-insights` (with `/react`), and the exported
+  types. Nothing else is API.
+
+## Server context
+
+In Gem server code (a server function, an endpoint, a top-level app, a
+program job), build one context from the runtime environment:
+
+```ts
+import { createUruServerContext } from '@uru-intelligence/app';
+
+const uru = createUruServerContext(process.env, { request });
+const { rows } = await uru.tables.read({
+    table: 'sales',
+    where: [{ column: 'region', op: 'eq', value: 'emea' }],
+    orderBy: [{ column: 'closed_at', direction: 'desc' }],
+    limit: 25,
+});
+```
+
+- It needs `URU_DEPLOYMENT_ID`, `URU_RUNTIME_API_BASE` and
+  `URU_RUNTIME_TOKEN`. Uru injects all three. A missing one throws
+  `UruAppRuntimeError` that names it.
+- To read the viewer on the server, pass the inbound `Request` too. Uru puts
+  the viewer proof on that request and the SDK sends it on. When that request
+  has no viewer proof, every call refuses with `viewer_not_proved`. To call
+  as the Gem itself, with no viewer, use `createUruGemContext(env)`.
+- Workspace tables: read with `uru.tables.read`; write with
+  `uru.tables.write` and `uru.tables.batch`. For live updates, return
+  `(await uru.tables.live({ table, lastEventId }, { signal })).toResponse()`
+  from a route, and read it in the page with `useLiveQuery` from
+  `@uru-intelligence/app/react` (switch `dataset_live_updates`; a published
+  Version only). A notice carries no row: the page reads again. Declare `workspaceTables` in
+  `uru.json`, and ask a workspace owner or admin for a row rule that names
+  the Gem. New code uses these calls.
+- Datasets (old path, still served): `uru.datasets.queryRows`, `insertRows`,
+  `upsertRows`, `upsertRowViews`, `deleteRows`, `restoreRows` and
+  `sqlWrite`. Uru moves these calls to `uru.tables` with a Uru update
+  Version after the Dataset is on a table. Do not add new ones.
+- Capabilities that `uru.json` declares: `uru.actions.run(name, input)`,
+  `uru.jobs.start(name)`, `uru.app.jobStatus(executionId)`, and queries.
+- Secrets that `uru.json` binds: `uru.secrets.has(name)` and
+  `uru.secrets.get(name)`.
+- A program job gets its saved input, the last checkpoint and an abort
+  signal. Use `context.jobs.progress(...)` and `context.jobs.checkpoint(...)`
+  with small values; keep secrets and source rows out of both.
+
+## Browser client
+
+In Gem page code, make one client outside any component:
+
+```ts
+import { createUruAppRuntimeClient } from '@uru-intelligence/app';
+
+const uru = createUruAppRuntimeClient({ deploymentId, publicPageSlug });
+```
+
+Uru gives the deployment id to the Gem's server only, in
+`URU_DEPLOYMENT_ID`; it is not in the browser. Read it on the server (for
+example in a server function the root route's loader calls) and pass it to
+the page. `publicPageSlug` is the name in the Gem's share page address
+(`/p/<slug>`); leave it out when the Gem has no share page.
+
+Every response carries a `state`: `queued`, `running`, `cached`, `stale`,
+`refreshing`, `rate_limited`, `budget_blocked`, `service_unavailable`,
+`canceled` and more. Show it to the person.
+
+## Viewer and sign-in
+
+- `uru.viewer.get()` returns `{ kind, id, person, audience, details, gemRole }`.
+  `kind` is `member`, `share_recipient`, `app_user` (signed in with the Gem's
+  own sign-in) or `anonymous`. `id` is the person's user id in this Gem,
+  stable on this Gem and never an Uru user id; key the Gem's own tables on
+  it. `person` is `{ email, name }` for `app_user` and `null` for every
+  other kind, and for an older `app_user` whose address Uru does not hold.
+  `name` is `null` until a sign-in stores one (today always `null`). With
+  Continue with Uru, `email` is the Uru account address. Never authorize in
+  browser code on `person.email`; check on the server. Uru access (owner, editor) does not reach Gem code
+  (URU-2581): in the Library a person is `anonymous` until Continue with Uru,
+  then `app_user`.
+- Gate on `viewer.gemRole?.key`, never on `kind`. `gemRole` null is full
+  access: an App admin, or a Version with no roles.
+- `uru.viewer.get()` throws `UruViewerError` with a `reason`:
+  `role_refused`, `viewer_not_proved`,
+  `viewer_proof_invalid`, `wrong_workspace`, `recipient_revoked`,
+  `viewer_unavailable_in_job`. A job has no viewer.
+- The SDK never caches the viewer. A removed person is refused on the next
+  call. A role check in browser code only hides screens; Uru checks again on
+  every data call.
+- Sign-in: name the providers in `uru.json`
+  (`"auth": { "providers": ["email_code", "google", "uru_account"] }`). In
+  React, put `<UruProvider client={uru}>` at the root and use `useViewer`,
+  `useSession`, `<SignedIn>`, `<SignedOut>`, `<SignIn/>` and `<UserButton/>`
+  from `@uru-intelligence/app/react`. Uru does every sign-in step and keeps
+  the session cookie; Gem code cannot read it.
+
+## People and roles
+
+A Gem that declares `roles` in `uru.json` can list its people and change
+their Gem role:
+
+- `uru.people.list({ cursor, limit })` returns `{ people, nextCursor }`.
+  Each person is `{ id, aliases, role, roleSource }`, with no email or name.
+- `uru.people.setRole(id, roleKey, { expectedRole })` gives a role that is
+  `assignable` in the published Version. It never changes Owner or Editor.
+  Only a person in their own session may call it.
+- `uru.people.shareScreenUrl()` gives an owner or editor the Share screen in
+  Uru. Gem code never adds or removes people.
+
+## Connections
+
+A tool role with `"account": "viewer"` in `uru.json` runs on each viewer's
+own account. Gem code never gets a token or a connection id.
+
+- `uru.connections.status()` lists each slot with `status`
+  (`connected`, `connection_required`, `consent_required`, `revoked`,
+  `expired`, `scope_missing`).
+- `uru.connections.button(slot, element, { appName })` makes the Gem's own
+  button the Connect button. In React use `<ConnectButton slot>`.
+- A connected slot has `consentRef`. Gem server code passes it as
+  `viewerConsent` on an action or job call to use that viewer's account
+  with no viewer present.
+- A call that needs the viewer's account and cannot use it throws
+  `UruConnectionError`. Call `refresh()` on the button after it.
+
+## AI
+
+`@uru-intelligence/app/ai` (2.7.0 and later) is a provider for the AI SDK
+(`ai` 7). Uru calls the model; the Gem holds no provider key, and each call
+counts against the Gem's AI limits.
+
+```ts
+import { streamText } from 'ai';
+import { uru } from '@uru-intelligence/app/ai';
+
+const result = streamText({ model: uru('claude-sonnet-5-5:low'), prompt });
+```
+
+- In server code that answers a visitor:
+  `createUruAi({ connection: uruAiServer(env, { request }) })`. A request
+  with no viewer proof throws `UruAiError` `viewer_not_proved`.
+- In a job, or work that serves no visitor:
+  `createUruAi({ connection: uruAiServer(env) })` calls as the Gem.
+- The model id is a Uru model id from the Gem's `bindings.ai_models` list,
+  with the thinking level in the id.
+- Tools, tool choice, structured output and images work. A refused call
+  throws `UruAiError` with `status` and `code`; a spent limit answers 429.
+
+## Analytics and Speed Insights
+
+`@uru-intelligence/app` 2.8.0 and later has Uru Analytics with Vercel's
+component names and options. Uru adds nothing to the page; add it on purpose:
+
+```tsx
+import { Analytics } from '@uru-intelligence/app/analytics/react';
+import { SpeedInsights } from '@uru-intelligence/app/speed-insights/react';
+
+<Analytics />
+<SpeedInsights />
+```
+
+- Without React: `inject()` from `/analytics`, `injectSpeedInsights()` from
+  `/speed-insights`.
+- Custom events: `track('Signup', { plan: 'pro' })` from `/analytics`, or from
+  `/analytics/server` in server code. Flat data, at most 8 properties of 255
+  characters; no personal data.
+- Options: `mode`, `debug`, `beforeSend` (return `null` to drop), `endpoint`,
+  and `sampleRate` for Speed Insights.
+- Nothing is kept until an owner or editor turns Analytics on:
+  `uru gems analytics on [gem] [--speed]`. Check with
+  `uru gems analytics settings [gem]`; read numbers with
+  `uru gems analytics [gem] --dataset visits|events|vitals`.
+- Headless browsers count as bots, so a browser check does not add visits.
+
+## Errors and retries
+
+- Transport and platform failures throw `UruAppRuntimeError` with `status`
+  and the parsed `body`. `UruConnectionError` is its subclass for viewer
+  accounts.
+- Each call gets an idempotency key, and its own HTTP retries keep that key.
+  Give an explicit `idempotencyKey` when your code retries the same logical
+  operation.
+- When Uru gives no answer, the client sends again for about a minute. An
+  action or a job start replays its first run instead of running twice. An
+  endpoint, a server function and `sqlWrite` are not sent again.
+- A `sqlWrite` over two or more Datasets that fails with `partial_write`
+  saved some of them. Do not send it again with a new key.
+
+## Server functions
+
+SDK 3 (`@uru-intelligence/app/core`) is not published yet. Do not pin it
+before it is on npm. When it is:
+
+- Write the functions in one `defineFns({ ... })` map in server code. Each
+  `defineFn` says `mcp` and `readsOnly` (no defaults) and may take an `input`
+  and an `output` Standard Schema.
+- Run `uru gems functions --write --module <file>` in the Gem folder. It loads
+  the `fns` export (`--export` names another) and writes
+  `capabilities.server_functions` in `uru.json`: `{ name, mcp, readsOnly,
+  input?, output? }`, with the JSON Schema of each schema that has a
+  Standard JSON Schema converter (Zod 4.2 or later, ArkType, Valibot through
+  `@valibot/to-json-schema`). `uru gems functions` alone lists them.
+- The build records the list in the Version and needs a server bundle that
+  serves it with `serveFunctions(fns, request, env)`. A change of a name, a
+  label or a schema needs a new Version.
+- Uru checks the input before the call and the result after it. Uru checks
+  who the caller is and gives the caller to the function; the function code
+  decides what each caller may do.

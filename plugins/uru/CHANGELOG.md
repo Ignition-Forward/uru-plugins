@@ -2,6 +2,13 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.5 - 2026-12-14
+
+- Include the full instructions, references and templates for all ten Skills.
+  Check the workspace list for permission. Use the installed instructions.
+  Update the plugin to get new instructions.
+- Show a problem report before sending it. Send it only after the user approves.
+
 ## 0.6.4 - 2026-12-10
 
 - SETUP.md says that the Gem starters pin `@uru-intelligence/app@3.0.0`, the

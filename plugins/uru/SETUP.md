@@ -20,16 +20,15 @@ correct account and workspace.
 
 ## App and server support
 
-The Gem starter that the `uru-gems` skill serves through the `skills` tool pins
+The Gem starter in the installed `skills/uru-gems/templates/` folder pins
 `@uru-intelligence/app@3.0.0`. Version 3.0.0 is public as npm `latest`. The
 protected app release workflow
 [published and verified the public archive](https://github.com/Ignition-Forward/uru-workspace-platform/actions/runs/48509357459).
 Before shipping the starter, install it in a clean Gem project and run its build.
 A build that reads this repository's `packages/app` is not a public install test.
 
-The server must provide the named Gem calls in the operations reference of the
-`uru-gems` skill (read it with the `skills` tool:
-`{ "app": "uru", "name": "uru-gems", "file": "references/operations.md" }`). Share and recovery flows
+The server must provide the named Gem calls in the installed
+[operations reference](skills/uru-gems/references/operations.md). Share and recovery flows
 need `shares.create`, `shares.update`, `shares.list`,
 `gems.run_recover`, and `gems.run_recovery_preview`. A server that lacks a needed call does not
 support that flow.

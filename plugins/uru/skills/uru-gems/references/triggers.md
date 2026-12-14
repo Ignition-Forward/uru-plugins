@@ -1,0 +1,330 @@
+# Schedules and triggers
+
+A Gem job can carry a `schedule`, a `data` trigger that starts it when a row
+changes in a bound Dataset, or a `button` trigger that a person starts from
+the Gem. This page covers all three. The job itself is in [jobs](jobs.md).
+
+## Contents
+
+- [Scheduled jobs](#scheduled-jobs)
+- [Data triggers](#data-triggers)
+- [Button triggers](#button-triggers)
+
+## Scheduled jobs
+
+A Gem declares its own recurring work in its own file (ruling D45, 2026-08-13).
+Do not build a separate workflow that points back at the Gem.
+
+Choose a Gem job or a workflow by the work:
+
+| The work | Use |
+| --- | --- |
+| Bounded work that belongs to one Gem: refresh its data, call a tool its binding declares, or run a handler from its source | A Gem job in `capabilities.jobs`. It ships with the Gem's Release and writes a run row that `runs_list` reads. |
+| That Gem work at set times | A Gem job with `schedule`. The schedule takes only `cron` and `timeZone`, and a Release creates it paused. |
+| That Gem work when a row in one of its Datasets is created, changed or deleted | A Gem job with `data`. Read [data triggers](#data-triggers). |
+| That Gem work when a person presses a button in the Gem, with the row and who pressed it | A Gem job with `button`. Read [button triggers](#button-triggers). |
+| Work that starts from a webhook or from an event in a connected app | A workflow. Its trigger slots are `schedule`, `webhook`, `app_event` and `platform_event`. |
+| Work where an agent decides the steps, with tools, Library skills and files | A workflow. Its agent steps run tools with skills and files. A Gem job runs one tool operation or one handler. |
+| Work that waits for a person to approve before it goes on | A workflow, with a `human_approval` step. A Gem job has no approval step. |
+| A program that must stay active between runs | `runtimeIntent.backgroundProcess`, not a job. |
+
+A scheduled job is not a continuous worker. Use a schedule for bounded work at
+a set time. Use `runtimeIntent.backgroundProcess` only when the program must
+stay active between runs.
+
+`schedule` sits on `capabilities.jobs.<name>` and **nowhere else** — not on
+`capabilities.actions`, not on `capabilities.queries`, and not at the root. A
+job is the only capability that already writes a durable run row and already
+dispatches through Temporal, so a scheduled job can report what it did. Writing
+`schedule` on an action is refused by that object's `.strict()` as an
+unrecognized key.
+
+**A declared schedule becomes a real row, and that row starts paused.** A
+Release derives a durable schedule row beside the capability rows it names and
+the scheduler keeps one matching Temporal schedule. The schedule controls arm,
+pause, resume, or run an active schedule once.
+
+Five things about that row are worth knowing before you rely on it:
+
+- **Only a Release derives it.** A preview deployment writes nothing at all. A
+  schedule is a property of what the Gem published, so iterating on Current
+  never reaches in and changes when the published Gem fires.
+- **The first Release creates it paused.** Use `schedule_arm` or
+  `schedule_resume` to make it active. Use `schedule_pause` to stop future
+  clock fires. Use `schedule_run_now` for one immediate run; it requires an
+  active schedule and an idempotency key.
+- **`schedules_list` reports the row and its state.** `schedule_arm`,
+  `schedule_pause`, and `schedule_resume` change that state only for the
+  declared job. A schedule change does not change the Gem Version.
+- **Republishing never changes whether it is armed.** The paused/active state is
+  the author's, and neither the insert nor the update names that column, so a
+  new Release, a retry, or a Roll back cannot re-arm a schedule you paused or pause
+  one you armed.
+- **Deleting the `schedule` key deletes the row** in the same Release, rather
+  than leaving it behind for a reaper. Removing the declaration is how you
+  remove the schedule; commenting it out is not a way to keep it around.
+
+A schedule's identity is the workspace, the Gem, and the job's capability name,
+so renaming a job is a new schedule, not a renamed one.
+
+```json
+"capabilities": {
+  "queries": [],
+  "actions": {},
+  "jobs": {
+    "nightly_refresh": {
+      "toolRole": "google",
+      "operation": "googlesuper_get_profile",
+      "schedule": {
+        "cron": "0 9 * * 1-5",
+        "timeZone": "America/New_York"
+      }
+    }
+  }
+}
+```
+
+A schedule is a single object, never a list. It carries exactly two keys,
+`cron` and `timeZone`, both required. Any other key inside it is refused and the
+refusal names the key. At most **10** jobs in one Gem may carry a schedule;
+paused schedules count too, because a schedule that is switched off is still one
+somebody has to keep track of.
+
+### The cron grammar is hand-rolled, and small
+
+There is no cron library behind this. The backend hand-rolls a next-occurrence
+calculator over a deliberately small grammar, and the authoring surface refuses
+everything outside it **when the file is written** — not at build, and not at
+fire time. Write only this:
+
+- exactly five space-separated fields, in the order
+  `minute hour day-of-month month day-of-week`;
+- each field is a comma list of entries;
+- each entry is `*`, a number, a range `a-b`, or any of those followed by a step
+  `/n`;
+- field ranges are minute `0-59`, hour `0-23`, day-of-month `1-31`, month
+  `1-12`, day-of-week `0-6` where `0` is Sunday;
+- two fires must be at least **5 minutes** apart;
+- the whole expression is at most 256 characters.
+
+Accepted, as examples: `0 9 * * 1-5`, `0 9 * * *`, `*/15 * * * *`,
+`0,30 * * * *`, `0 */6 * * *`, `30 8 1 * *`, `0 0 1 1 *`, `0 9 * * 0`,
+`15 6-18/2 * * 1-5`, `0 12 1,15 * *`.
+
+Not supported, in any spelling: macros (`@daily`, `@hourly`, `@every 5m`), a
+sixth seconds field, names (`MON`, `JAN`), and the Quartz operators `?`, `#`,
+`L` and `W`.
+
+**Day-of-week `7` may not appear inside a range.** A bare `7` is fine and means
+Sunday. Inside a range it is a trap: the calculator normalizes `7` to `0` on
+both endpoints, so `0 9 * * 1-7` becomes the reversed range `1-0` and never
+fires at all, and `0 9 * * 0-7` becomes `0-0` and fires on Sunday only. Write
+`*` for every day, or `0-6`, or list the days.
+
+### `timeZone` is always explicit
+
+A schedule names its `timeZone` as an IANA zone. It is never inferred from the
+workspace, the browser, or the server, because a schedule with no zone fires at
+the wrong hour and nothing reports it.
+
+Write the region form, such as `America/New_York`, or the literal `UTC`. Zone
+abbreviations (`EST`, `GMT`), fixed offsets (`+05:30`), and `Etc/*` zones are
+refused: they carry no daylight-saving rule, and `Etc/GMT+5` is in fact UTC−5.
+The spelling must be canonical, so `america/new_york` is refused **with** the
+correct spelling rather than silently rewritten.
+
+### Every refusal has a name
+
+Each rejection carries a greppable `gem_schedule.<code>` token and says what to
+write instead, so a refusal reads as an authoring mistake rather than a platform
+bug.
+
+| Refusal code | What you wrote |
+| --- | --- |
+| `gem_schedule.schedule_must_not_be_a_list` | An array of schedules. A job has exactly one; declare a second job for a second cadence. |
+| `gem_schedule.schedule_must_be_an_object` | `null`, a bare cron string, a number, a boolean — or an unknown key inside the schedule, which the message names. |
+| `gem_schedule.cron_required` | No `cron`, an empty `cron`, or a non-string. |
+| `gem_schedule.cron_too_long` | A cron expression over 256 characters. |
+| `gem_schedule.cron_macro` | `@daily`, `@hourly`, `@every 5m`, or any other `@` macro. |
+| `gem_schedule.cron_field_count` | Not exactly five fields; six usually means a leading seconds field. |
+| `gem_schedule.cron_named_value` | Letters in a field: `MON`, `JAN`, or a value like `5abc`. |
+| `gem_schedule.cron_nonstandard_operator` | The Quartz operators `?`, `#`, `L`, or `W`. |
+| `gem_schedule.cron_token_malformed` | An entry that is not a cron value at all, or an empty entry in a comma list. |
+| `gem_schedule.cron_step_invalid` | A step of zero or less, such as `*/0`. |
+| `gem_schedule.cron_range_reversed` | A range with the larger number first, such as `5-1`. |
+| `gem_schedule.cron_value_out_of_range` | A number outside its field's range, such as minute `99` or weekday `9`. |
+| `gem_schedule.cron_day_of_week_seven_in_range` | `7` inside a day-of-week range, such as `1-7` or `0-7`. |
+| `gem_schedule.cron_interval_below_floor` | Fires can land under 5 minutes apart, such as `* * * * *` or `0,3 * * * *`. |
+| `gem_schedule.cron_never_occurs` | A date that does not exist, such as `0 9 30 2 *` (February 30). |
+| `gem_schedule.time_zone_required` | No `timeZone`, an empty one, a non-string — or the mis-cased key `timezone`. |
+| `gem_schedule.time_zone_fixed_offset` | A fixed offset such as `+05:30`, or an `Etc/*` zone. |
+| `gem_schedule.time_zone_abbreviation` | An abbreviation such as `EST` or `GMT`. |
+| `gem_schedule.time_zone_not_canonical` | The right zone spelled wrong, such as `america/new_york`, or with stray whitespace. |
+| `gem_schedule.time_zone_unknown` | A zone the IANA database does not carry, such as `America/Nowhere`. |
+| `gem_schedule.too_many_scheduled_jobs` | More than 10 jobs in this Gem carry a schedule. |
+
+## Data triggers
+
+A Gem job can start when a row changes in one Dataset that the Gem binds, or
+in one workspace table that the Gem declares. This works like a Supabase database webhook with an Airtable-style condition: one run
+for each changed row that matches, with the row before and after the change.
+
+```json
+"capabilities": {
+  "jobs": {
+    "notify_on_close": {
+      "handler": { "module": "src/jobs.ts", "export": "notifyOnClose" },
+      "input": { "channel": "support" },
+      "data": {
+        "dataset": "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
+        "on": ["updated"],
+        "fields": ["status"],
+        "where": [{ "field": "status", "op": "eq", "value": "closed" }]
+      }
+    }
+  }
+}
+```
+
+- `dataset` is a lowercase Dataset UUID. It must be in `bindings.datasets`.
+- To watch a workspace table, write `table` in place of `dataset`: the table
+  key, which must be in `tables` in uru.json. Name one of them, never both.
+- `on` lists one or more of `created`, `updated` and `deleted`, each once.
+- `where` is optional: at most 10 conditions, and every condition must hold.
+  `field` is a column name or a property id. `op` is one of `eq`, `neq`, `gt`,
+  `gte`, `lt`, `lte`, `in`, `nin`, `is_null` and `contains`. `in` and `nin`
+  take a list. `is_null` takes `true` (the default) or `false`.
+- `fields` is optional and needs `updated` in `on`: at most 32 columns. An
+  update starts a run only when one of these columns changed.
+- A created or updated row is checked as it is after the change. A deleted row
+  is checked as it was before the change.
+
+The job gets its saved `input` plus `input.trigger`:
+
+```json
+{
+  "kind": "data",
+  "event": "updated",
+  "event_id": "<event id>",
+  "occurred_at": "<ISO time>",
+  "dataset_id": "<Dataset id>",
+  "row_ids": ["<row id>"],
+  "old": { "status": "open" },
+  "new": { "status": "closed" },
+  "truncated": true
+}
+```
+
+A table trigger sends `"table": "<table key>"` in place of `dataset_id`.
+`old` is absent on `created`, and `new` is absent on `deleted`. Values are keyed
+by column name. Uru cuts a row over 64 KB and then sets `truncated`. The whole
+job input stays within 64 KB: when it would not, Uru leaves out the old values
+first, then the new ones, and sets `truncated`. Read the row from the Dataset
+when you need all of it. Do not write `trigger` in `input`. When the job has an
+`inputSchema`, it must accept `trigger`. Uru owns `input.trigger`: it drops a
+`trigger` that a page, an Agent or Gem code sends when it starts the job, so a
+run that has one was really started by a row change.
+
+Rules that keep a trigger safe:
+
+- The run reads the row as the Gem owner. When the owner loses read access to
+  the Dataset, the trigger stops and the run is refused.
+- A data trigger does not run while the Gem has a row rule on its Dataset. A
+  job has no viewer, so the rule admits none of its rows, and Uru refuses the
+  delivery (`row_rule_viewer_required`). Use a button trigger: it carries the
+  viewer, and the row it reads is held to that viewer's rule.
+- A table trigger runs only while the Gem has an `all_rows` rule on that
+  table, because a job has no viewer. With any other rule, or none, Uru
+  refuses the delivery (`row_rule_viewer_required`).
+- A table trigger reads the table's row history, so it sees every insert,
+  change and delete, including ones from the table screen, an Agent or
+  another Gem. A link change is not in row history and starts no run. A row
+  change starts a run a few seconds after it is saved, never before its
+  transaction ends.
+- A table row's values never leave the workspace database until the job
+  starts: Uru reads the change from row history then. For an update, the
+  columns that did not change show their value at the job's start.
+- Only a Release creates or changes a trigger. A preview writes nothing.
+- A job that writes to its own Dataset can start itself again. The per-Gem run
+  limit (`limits.runsPerHour`) stops a loop. Use `where` or `fields` so that the
+  job's own write does not match.
+- `events: ["dataset.row_created"]` and the other `dataset.row_*` names are
+  refused. A row event needs one named Dataset, so use `data`.
+- Data triggers are off until the `gem_data_triggers` and `gem_run_guard`
+  switches are on for the workspace.
+
+## Button triggers
+
+A Gem job can start when a person presses a button in the Gem. The job gets
+who pressed it, as Uru checked it, and optionally one row. This works like an
+Airtable button field or a Retool button that runs a workflow, except that the
+page never names the person.
+
+```json
+"capabilities": {
+  "jobs": {
+    "close_ticket": {
+      "handler": { "module": "src/jobs.ts", "export": "closeTicket" },
+      "button": { "dataset": "6ba7b810-9dad-41d1-80b4-00c04fd430c8" }
+    }
+  }
+}
+```
+
+- `button` is `{}` for a button with no row, or `{ "dataset": "<uuid>" }` for a
+  button on a row. The Dataset must be in `bindings.datasets`.
+- A button job has no `schedule`, `events` or `data`. Declare a second job for
+  those.
+- The page starts it like any job and names the row only:
+  `uru.jobs.start("close_ticket", { trigger: { row_id: rowId } })`. Uru drops
+  every other key of `trigger` that the page sends.
+
+The job gets its input plus `input.trigger`:
+
+```json
+{
+  "kind": "button",
+  "viewer": {
+    "kind": "app_user",
+    "id": "<per-Gem id>",
+    "audience": "named",
+    "details": {},
+    "gem_role": "agent"
+  },
+  "record": {
+    "dataset_id": "<Dataset id>",
+    "row_id": "<row id>",
+    "values": { "status": "open" }
+  }
+}
+```
+
+`viewer` is the same viewer the page reads from `uru.viewer.get()`. `id` is a
+per-Gem id, never an Uru user id or an email. It has no `person`: a job
+start does not get the viewer's address. It has no Uru access (owner,
+editor): gate on `gem_role`, the key of the viewer's role in `roles`, or null
+for full access, never on `kind`. `record` is present only on
+a button with a Dataset. Values are keyed by column name and cut at 64 KB, with
+`truncated: true`.
+
+Uru checks the start before the job runs:
+
+- The person must be a viewer Uru checked: a signed-in member in Uru, a Share
+  visitor, a visitor of a link-shared page, a person signed in with the Gem's
+  own sign-in, or the viewer of a hosted Gem request. An Agent, an API key, a
+  schedule or a job cannot press a button (`403 button_viewer_required`). A
+  hosted request with no valid viewer token fails with `401 viewer_not_proved`.
+- The viewer's role must allow the job (`roles[].jobs`) and must read the
+  Dataset (`roles[].datasets`), or the start fails with `403 role_refused`.
+- The Gem owner must still read the Dataset, or the start fails with
+  `403 button_record_refused`.
+- The row must exist and pass the viewer's row rule, or the start fails with
+  `404 button_record_not_found`. Uru reads the row as the Gem owner.
+- A start with no `trigger.row_id` on a button with a Dataset fails with
+  `400 button_record_required`.
+- Button jobs are off until the `gem_button_triggers` switch is on for the
+  workspace (`409 button_triggers_off`).
+
+Uru owns `input.trigger` on every job. On a job without `button`, Uru drops a
+`trigger` that the page or Gem code sends, so only Uru can say why a run
+started. When the job has an `inputSchema`, it must accept `trigger`.

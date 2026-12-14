@@ -1,0 +1,12 @@
+{
+    "$schema": "node_modules/wrangler/config-schema.json",
+    "name": "uru-hosted-app",
+    "compatibility_date": "2026-06-01",
+    "compatibility_flags": ["nodejs_compat"],
+    "main": "@tanstack/react-start/server-entry",
+    "vars": {
+        "URU_DEPLOYMENT_ID": "local-dev",
+        "URU_RUNTIME_API_BASE": "http://127.0.0.1:8000",
+        "URU_RUNTIME_TOKEN": "local-dev-token"
+    }
+}

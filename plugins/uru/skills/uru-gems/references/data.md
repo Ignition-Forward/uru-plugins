@@ -1,0 +1,124 @@
+# Data in a Gem
+
+## Contents
+
+- [Datasets](#datasets)
+- [Storing data for viewers](#storing-data-for-viewers)
+- [Accepting a file from the user](#accepting-a-file-from-the-user)
+- [Dataset V2](#dataset-v2)
+
+## Datasets
+
+- New Gem code stores and reads rows with `uru.tables` (see
+  [workspace tables](tables.md#workspace-tables)), not with `uru.datasets`.
+  The `uru.datasets` calls still work in existing Gems. Uru moves them to
+  `uru.tables` with a Uru update Version after their Dataset is copied to a
+  table; a call that Uru cannot move with no change in behavior waits for the
+  owner. The Gem inventory counts both kinds (`dataset_sdk_call` and
+  `dataset_sdk_call_not_mechanical`).
+- Read `uru-datasets` for Datasets.
+- Declare each Dataset in `uru.json`.
+- Keep Dataset writes disabled unless the Gem must write.
+
+Dataset V2 is the current Dataset contract. Keep Dataset IDs stable and use
+server-side pages, filters, totals, and aggregates.
+
+To see every Dataset a Gem uses, call `gem_query op="datasets_list"` (CLI
+`uru gems datasets <gem>`; on the Gem page, Data). Each entry in `datasets`
+gives its `state`, its exact `rows`, its `last_change`, `row_rules` and
+`other_gems`. The answer's `row_limit` is the row limit for each entry. Read it before you change a Dataset another Gem uses, and
+before a data restore. A `no_access` Dataset is one the person cannot read:
+ask its owner for access; do not bind another Dataset in its place.
+
+### Typed Dataset rows
+
+Run `uru gems types` in the Gem folder. It reads the Dataset ids in
+`uru.json` `bindings.datasets`, gets each schema from Uru, and writes
+`src/uru-types.ts` (`--out` changes the file). The file has one row type and
+one Standard Schema for each Dataset, and `datasets`, the schemas by Dataset
+id. "Northwind Orders" gives `NorthwindOrdersRow` and `northwindOrdersRow`.
+
+- The file imports nothing, so it works with SDK 2.4.0 and with any library
+  that takes a Standard Schema (Zod, Valibot, ArkType).
+- Check each row from a Dataset with the schema before you use it. A row that
+  passes has the row type; a row that fails gives one issue per bad field.
+- Run the command again after a Dataset schema changes. Do not edit the file.
+- An unknown property type stops the command. It never writes a loose type.
+- It also types each table in `uru.json` `tables` (`orders` gives
+  `OrdersTableRow`, `ordersTableRow` and `tables.orders`). See
+  [Workspace tables](tables.md#workspace-tables).
+
+A declared query in `capabilities.queries` needs an `upsert_binding` with
+`source_ref_type=query` (and the Dataset or other source ref) before
+`release_create` will admit that capability. A Dataset bound only as a
+resource role is not enough for a named query.
+
+## Storing data for viewers
+
+A Gem that declares `storage` keeps JSON values with `uru.storage.get`, `put`,
+`delete`, and `list`. Each viewer has personal values by default. Pass
+`{ shared: true }` for the one shared scope that every viewer reads and
+writes. Before a viewer's first shared write, Uru asks: "Your data will be
+visible to others using this Gem." A No saves nothing, so handle a refused
+write. One Gem holds at most 20 MB for all viewers together, a value at most
+256 KiB, and a key 1 to 1000 UTF-8 bytes. The store is the same for preview
+and every release, and it stays the same when Uru moves the values into the
+workspace's own database. Unpublishing deletes all of it. Read
+[Executor operations](executor.md#store-named-json-values) for the
+full rules.
+
+Personal values keep viewers apart for convenience, not for security. Read
+[who is viewing](viewer.md) before you keep data per person.
+
+## Accepting a file from the user
+
+A Gem that declares `storage` can also accept a file. Use it when the Gem needs
+the user's PDF, image, or recording. Do not send file bytes through a query, an
+action, or `uru.storage`: those carry JSON only, and the runtime refuses a body
+above 100 KB.
+
+Call `createUruUploadsContext` from `@uru-intelligence/app` and use
+`uploads.upload(file)`. It asks Uru for a grant, sends the bytes straight to
+object storage, and returns the platform's own verdict: a `state` and an
+`outcome`. Handle every `state`:
+
+- `verified` (outcome `verified`) — the file is stored, and `sizeBytes` is the
+  size Uru measured.
+- `granted` with outcome `pending` — nothing has arrived yet. The grant is
+  still open; call `uploads.complete(uploadId)` again.
+- `rejected` (outcome `unverifiable`, `size_mismatch`, or `type_mismatch`) —
+  the object did not match the grant. It has been deleted. `cleanupFailed` is
+  true only when Uru could not remove it. Outcome `file_refused` means the
+  type check or the safety scan refused the bytes; no byte of them is
+  readable.
+- `expired` (outcome `expired` or `absent`) — the window closed. Ask for a new
+  grant.
+
+A file over 10 MiB goes in 10 MiB parts, four at a time. A part that fails is
+sent again up to three times, and a retry of the same file with the same
+`idempotencyKey` reuses the open grant. Pass
+`onProgress: ({ sentBytes, totalBytes }) => ...` to show progress.
+
+The limits are 100 MiB for one file, 1 GiB stored per Gem environment, and ten
+open grants at a time. A grant works once. Uru derives the object key and the
+link lifetime; the Gem names only a filename, a media type, and a size.
+
+Uploads and `uru.storage` share one switch. Turning `storage` off with
+`capability_set_enabled` closes both. With `"notices": true`, `uru.notify` tells owners and editors ([notices](operate.md#notices)).
+
+Each file belongs to the signed-in person who uploaded it. `uploads.list({ cursor })` and `uploads.delete(uploadId)` reach only that person's files (and the Library copy). An email visitor has 100 MiB in one Gem; past it, a grant is refused with 413 `visitor_upload_quota_exceeded`, so offer the list.
+
+To show or download a stored file later, read
+[reading back a file the user uploaded](authoring.md#reading-back-a-file-the-user-uploaded).
+
+## Dataset V2
+
+Dataset V2 is the only current Dataset contract. It has one store, reader,
+writer, and public contract. Conversion keeps rows, properties, saved Versions,
+row history, relations, permissions, and external bindings in that contract.
+It does not add dual writes or an old-row fallback. New source, CLI, MCP, and
+API callers use the current Dataset names.
+
+A temporary compatibility gateway may serve one exact sealed Release during
+the migration. It is not an authoring path. Remove it after the active Release
+inventory is clear and its use metric is zero for seven consecutive days.

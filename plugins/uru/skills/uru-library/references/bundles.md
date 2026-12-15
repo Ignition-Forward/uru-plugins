@@ -257,10 +257,12 @@ Library or `uru library import <file.zip|folder|GitHub link>`.
 `updateAvailable` (the source has `newCommits` since that commit),
 `checkedAt` and `checkProblem`, and `message` in plain words. It saves
 nothing: Uru checks a Git link once a day, and the person who imported the
-Bundle runs Check for updates on the Source tab, which saves the new
-commits as a new Version (`lastCheck.savedVersionId`, only for a person who
-can change the Bundle). Compare it with `versions_compare`; nothing goes
-live until someone publishes. A zip cannot tell Uru about updates: import
+Bundle runs Check for updates on the Source tab. That only looks: it reads
+the new commits into an update to review (`lastCheck.status` `ready`, only
+for a person who can change the Bundle). Read what changes with
+`library_query op=import_plan` and `lastCheck.jobId`. The person reviews it
+and presses Save as Version N, which saves a new Version
+(`lastCheck.savedVersionId`); nothing goes live until someone publishes. A zip cannot tell Uru about updates: import
 the new zip with `update_item_id`. A Bundle made in Uru has no source and
 answers 404 `import_source_not_found`. Only a person signed in to Uru reads
 it; a chat gets `needs_person`, and the person runs

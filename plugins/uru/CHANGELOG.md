@@ -2,6 +2,10 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.6 - 2026-12-14
+
+- Link to each Gem starter’s SDK version and install the current CLI in the setup guide.
+
 ## 0.6.5 - 2026-12-14
 
 - Include the full instructions, references and templates for all ten Skills.

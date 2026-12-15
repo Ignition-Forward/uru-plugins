@@ -20,12 +20,11 @@ correct account and workspace.
 
 ## App and server support
 
-The Gem starter in the installed `skills/uru-gems/templates/` folder pins
-`@uru-intelligence/app@3.0.0`. Version 3.0.0 is public as npm `latest`. The
-protected app release workflow
-[published and verified the public archive](https://github.com/Ignition-Forward/uru-workspace-platform/actions/runs/48509357459).
-Before shipping the starter, install it in a clean Gem project and run its build.
-A build that reads this repository's `packages/app` is not a public install test.
+Use the `@uru-intelligence/app` version in your starter’s `package.json`.
+The [standard starter](skills/uru-gems/templates/tanstack-start-app/package.json)
+and [signed-in starter](skills/uru-gems/templates/tanstack-start-app-options/signed-in/package.json)
+each specify the version they need. Before shipping a starter, install it
+in a clean project from npm and run its build outside the Uru repository.
 
 The server must provide the named Gem calls in the installed
 [operations reference](skills/uru-gems/references/operations.md). Share and recovery flows
@@ -35,18 +34,11 @@ support that flow.
 
 ## CLI compatibility
 
-The CLI commands prepared for Uru plugin 0.6.0 need `@uru-intelligence/cli` 0.6.2 or
-later. Version 0.6.2 is public as npm `latest` and `next`, with a
-[verified archive](https://github.com/Ignition-Forward/uru-workspace-platform/actions/runs/38308232949).
-Production serves the new Executor interface. The CLI is optional.
-The plugin's MCP tools need no local CLI or source repository. They
-use the Uru server after OAuth login.
-
-Install CLI 0.6.2 explicitly from npm before using these commands.
-Use a server that supports this Executor interface:
+The plugin’s MCP tools work with OAuth and need no local CLI.
+For the command examples, install the current Uru CLI from npm.
 
 ```sh
-npm install --global @uru-intelligence/cli@0.6.2
+npm install --global @uru-intelligence/cli
 uru --version
 uru login
 uru auth status

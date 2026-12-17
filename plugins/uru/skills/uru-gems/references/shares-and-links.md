@@ -194,7 +194,13 @@ see only a count, not who opened through general access.
 | Email a named person again | `library_collab op="share_resend_email"` |
 | List what other people shared with you | `sharing_query op="received_list"` |
 
-Every Share write needs an `idempotency_key`. A write can answer
+Send only `share_id` and `email` with `op="share_sign_out"`. This operation
+rejects an `idempotency_key`. The owner's own link does not allow sign-out.
+To verify your own email again, open the full link in a private window
+and request a new code. Keep the entire address when copying a private
+link, including the part after `/l/`.
+
+A Share write that takes an `idempotency_key` can answer
 `gem_share_route_pending` (503) while its public URL settles: the Share is
 saved, so retry the identical call with the SAME key. The Gem tools' old
 share ops (`gem_control_plane op="share_create"` and the rest,
@@ -204,9 +210,11 @@ op to use.
 
 ## Who is viewing, and sign-in
 
-The Share is the Gem's one sign-in. What Gem code knows about the viewer, what
-is not in Uru yet, and the recipe for a private app for named people are in
-[who is viewing](viewer.md).
+Uru signs people in, through the Share or the Gem's own sign-in, and enforces
+each viewer's app role on every path; Gem code can only narrow it. A Share
+gives app roles only the old way, while `gem_link_roles_retired` is off. What
+Gem code knows about the viewer, sign-in, roles, and the recipe for a private
+app for named people are in [who is viewing](viewer.md).
 
 ## When a tool refuses a Gem shared with you
 

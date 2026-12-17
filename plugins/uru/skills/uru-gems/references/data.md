@@ -11,6 +11,8 @@
 
 - New Gem code stores and reads rows with `uru.tables` (see
   [workspace tables](tables.md#workspace-tables)), not with `uru.datasets`.
+  A browser-only Gem calls `window.uru.tables` from its page, and Uru applies
+  the row rules (see [tables from the Gem's page](tables.md#tables-from-the-gems-page)).
   The `uru.datasets` calls still work in existing Gems. Uru moves them to
   `uru.tables` with a Uru update Version after their Dataset is copied to a
   table; a call that Uru cannot move with no change in behavior waits for the

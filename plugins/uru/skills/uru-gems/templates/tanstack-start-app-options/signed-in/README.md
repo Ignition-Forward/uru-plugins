@@ -12,14 +12,16 @@ starter. Uru signs people in through the Share. The option has no sign-in code.
 | Three viewer roles: `member` (the default, reads the Dataset), `lead` (writes the Dataset), `admin` (manages people, writes the Dataset and the settings) | `uru.json` `roles` |
 | One role-filtered Dataset: a role that does not list it gets no rows | `uru.json` `bindings.datasets` and each role's `datasets` |
 | The viewer and their role, read on the server from the request's viewer proof | `src/team.functions.ts` `viewerUru()` |
-| A settings page that answers 403 to every role but Admin (and the Gem's owners and editors) | `src/routes/settings.tsx`, `loadSettings` and `saveSettings` |
+| A settings page that answers 403 to every role but Admin (and App admins on the people list) | `src/routes/settings.tsx`, `loadSettings` and `saveSettings` |
 | People and roles: give Member or Lead, with a pointer to the Share in Uru for Admins and invitations | `src/routes/people.tsx` |
 | An audit write: each settings or role change writes who, which role, when and what to the shared Gem storage | `writeAudit` in `src/team.server.ts` |
 | A test of the role rules against a fake Uru: an Admin's settings change and its audit line, a Member's refused write, a Lead's Dataset write | `src/team.test.ts` |
 
-Every check runs on the server. Uru checks the viewer's role again on every
-Dataset, storage and people call, so a page a role should not see refuses its
-data even when someone changes browser code.
+Uru enforces each viewer's role on every Dataset, storage and people call,
+whatever the Gem's code does, so a page a role should not see refuses its data
+even when someone changes browser or server code. The checks in this option
+only narrow access further (only Admin changes the settings); the Gem does not
+need them to keep its data safe. Gem code can narrow a role, never widen it.
 
 ## Apply it
 

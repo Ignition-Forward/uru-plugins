@@ -3,15 +3,18 @@
 Read this before a Gem needs sign-in, per-person data, roles, or a key for an
 outside service. Three rules:
 
-- The Share is the Gem's one sign-in: never build a second one.
-- Read the viewer with `viewer.get()` and gate on `viewer.gemRole?.key`.
-  A check in browser code only hides screens.
+- Uru signs people in: the Share's gate, or the Gem's own sign-in
+  (`auth.providers`). Never build a sign-in in Gem code.
+- Uru enforces each viewer's app role on every call and every path. Gem code can only
+  narrow access, never widen it, so a Gem does not need to guard roles in
+  its own code. Read the viewer with `viewer.get()` and use
+  `viewer.gemRole?.key` only to choose what to draw or to narrow further.
 - A key for an outside service goes in a Gem secret, never in source. Uru
   refuses a save that adds a key to source.
 
 ## Contents
 
-- [The Share is the Gem's one sign-in](#the-share-is-the-gems-one-sign-in)
+- [Uru signs people in, not Gem code](#uru-signs-people-in-not-gem-code)
 - [What Gem code knows about the viewer](#what-gem-code-knows-about-the-viewer)
 - [Viewer roles](#viewer-roles)
 - [Sign-in](#sign-in)
@@ -19,15 +22,25 @@ outside service. Three rules:
 - [Start from the signed-in option](#start-from-the-signed-in-option)
 - [Recipe: a private internal app for named people](#recipe-a-private-internal-app-for-named-people)
 
-## The Share is the Gem's one sign-in
+## Uru signs people in, not Gem code
 
-The Share decides who opens the Gem: the people it names, its gate (an email
-code or a passcode), its `email_allowlist`, and its Organization or workspace
-access. Uru checks them before it serves the Gem. Gem code never builds a
-second sign-in: no login page, password, magic link, user table, session
-cookie, or sign-in library in a Gem. A Gem that needs sign-in uses a Share
-with named people and the `email_otp` gate, or Organization or workspace
-access. See [the recipe](#recipe-a-private-internal-app-for-named-people).
+Uru decides who opens the Gem, in one of two ways:
+
+- The Share: the people it names, its gate (an email code or a passcode), its
+  `email_allowlist`, and its Organization or workspace access. See
+  [the recipe](#recipe-a-private-internal-app-for-named-people).
+- The Gem's own sign-in (`auth.providers` in `uru.json`): Uru signs people in
+  with an email code, Google, Microsoft or Continue with Uru, and keeps the
+  Gem's people list. See [Sign-in](#sign-in).
+
+Uru checks either one before it serves the Gem. Gem code never builds its own
+sign-in: no login page, password, magic link, user table, session cookie, or
+sign-in library in a Gem.
+
+Uru enforces the viewer's app role on every path: the page, Links, the Gem
+address, Gem server code, jobs, Agents and workflows. Gem code can only
+narrow access, never widen it. Work that goes beyond the visitor's role runs
+as the Gem itself, through `createUruGemContext(env)`.
 
 ## What Gem code knows about the viewer
 
@@ -87,10 +100,13 @@ A refusal is a `UruViewerError` (in the browser bridge, an `Error` with
 A query answer names no person: its `runtimeContext` has only `artifactId`.
 Server role checks decide what a caller may read or write.
 
-A role check in browser code only hides screens, because the visitor can
-change browser code. Check the role in server code, or keep data that a role
-must not see out of the Gem's Datasets. Personal `uru.storage` values keep
-visitors apart for convenience, not for security. Also:
+Uru, not the Gem, enforces the viewer's app role (see
+[Viewer roles](#viewer-roles)): every query, action, job, workflow, Dataset,
+storage and file call of the visitor is checked on the server, whatever the
+browser or server code of the Gem does. A role check in Gem code can only
+narrow access further; it is never the thing that keeps data safe, and the
+Gem does not need one for that. Personal `uru.storage` values keep visitors
+apart for convenience, not for security. Also:
 
 - Control who may open the Gem with the Share: name the people, or set the
   `email_otp` gate with an `email_allowlist`.
@@ -177,6 +193,29 @@ Each viewer role has these keys:
   for a caller without full access: only `library_fs` with
   `op: "edit_cells"` and an `item_id` that the role lists in `editFiles`;
   every other such call is refused.
+- `functions`: a list of server function names this Gem declares in
+  `capabilities.server_functions`, or `"all"`. An omitted key is `"all"`:
+  the role may call every server function, as before this key. Uru checks
+  it while the release switch `gem_role_server_functions` is on for the
+  workspace: from the page, a Link, Gem server code, a job and an Agent. An
+  Agent's call (`mcp: true`) holds the role of the person it acts for, as in
+  the Library frame: their people list row, else the default role. The Gem
+  owner gets no pass there. This holds for an Agent's call on the page's own
+  route too (from its sandbox with the thread's token, or a call it
+  started): a function without `mcp: true` answers
+  `server_function_not_for_agents`, also for the Agent that builds the Gem.
+  To try such a function, call it from the Gem's page.
+- `tools`: the bound tools the role may call from the page with
+  `uru.tools.execute({ role, operation })`: `"all"` (every tool role of
+  `bindings.tools`), or an object from a tool role of `bindings.tools` to
+  `"all"` (every operation of it) or a list of its operations, for example
+  `"tools": { "crm": ["contacts.list"] }`. An omitted key is closed. Uru
+  reads it only while the `gem_role_tool_grants` switch is on for the Gem's
+  workspace; while it is off, only full access calls a bound tool from the
+  page. An action or job with a `toolRole` needs only its own `actions` or
+  `jobs` grant, not `tools`. The check before Publish reports a tool role
+  that no action or job uses and that a role does not name as GS-I10 (info),
+  with the grant to add.
 - `assignable`: people who manage people may give this role to others.
 - `managesPeople`: people with this role may set other people's viewer roles.
   A viewer role is never both `assignable` and `managesPeople`, and the
@@ -184,26 +223,36 @@ Each viewer role has these keys:
   role: a General access level or a domain entry cannot.
 
 At most 32 viewer roles. Save refuses a duplicate or reserved key, zero or two
-defaults, a name the Gem does not declare, an unbound Dataset, an outside
+defaults, a name the Gem does not declare (also a server function in
+`functions`), an unbound Dataset, an outside
 database value other than `"read"` or a bad outside database name, an
-`editFiles` id that `bindings.edit_files` does not list, a role that is
+`editFiles` id that `bindings.edit_files` does not list, a `tools` entry
+whose tool role `bindings.tools` does not declare or whose operation that
+tool role does not list, a role that is
 both `assignable` and `managesPeople`, and a default role that has
 `managesPeople`. Save refuses `"roles": []` too: to
 give everyone one role, remove the `roles` key.
 
 How Uru gives a viewer their role, on every call, from the people list:
 
-1. The person's own row on the Share, then a domain entry (`@company.com` on
-   the link's allow list, matched with the address the person proved), then
-   the General access level that admitted them (anyone, Organization,
-   workspace), then the default role. A level with no role gives the default
-   role; it never takes the role of another level. When the Share gives a
-   role to a domain entry and Uru has no proved address for the viewer, Uru
-   refuses with `role_refused` (`address_not_proved`).
-2. Only App admin on the Gem's people list has full access. An Uru owner or
+1. The person's row on the Gem's people list, matched with an address Uru
+   proved (the address a Share row names, the person's Uru login, or the
+   Gem sign-in session). Set a role on the Users tab or with `gem_sign_in`.
+   Then the Gem sign-in's join roles (a domain, or the access level), then
+   the default role.
+2. The old way, roles handed out by a Share (the role on a Share row, a
+   domain entry or a General access level): Uru still reads them for a
+   person with no people list row while the release switch
+   `gem_link_roles_retired` is off for the Gem's workspace. With the switch
+   on, a Share gives no role, and a Share write that sets a role key is
+   refused with 409 `link_roles_retired`. The entries stay stored. Give new
+   roles on the people list, not on a Share. When a Share role on a domain
+   entry applies and Uru has no proved address for the viewer, Uru refuses
+   with `role_refused` (`address_not_proved`).
+3. Only App admin on the Gem's people list has full access. An Uru owner or
    editor of the Gem gets no more than any viewer, in the Library and on
    every link.
-3. The Version the Link serves decides: a pinned Link checks its pinned
+4. The Version the Link serves decides: a pinned Link checks its pinned
    Version's roles, and a following Link checks the Published Version. In the
    Uru app, the Version the app shows decides: the Published Version or the
    latest ready Release. When the Gem gives viewer roles, the app refuses a
@@ -211,10 +260,11 @@ How Uru gives a viewer their role, on every call, from the people list:
    (`deployment_not_served`). A role key that the served Version
    does not list refuses with `role_refused` (`role_not_in_version`). Uru
    never falls back to the default role.
-4. A Gem with no `roles` key has one implicit role that can use everything the
+5. A Gem with no `roles` key has one implicit role that can use everything the
    Gem declares, which is the behavior before viewer roles.
 
-A Share write names a viewer role by key (`gem_role_key`, `gem_roles`). Uru
+A Share write that names a viewer role by key (`gem_role_key`, `gem_roles`)
+is the old way above; it works only while `gem_link_roles_retired` is off. Uru
 refuses a key the Version the Share serves after the write does not list with
 `role_not_published`, so Publish the Version with the role first. The role
 keys save with the Share change or not at all. Only the Gem owner sets the
@@ -230,14 +280,21 @@ example `viewer.gemRole?.key === "support"`), never on `!viewer.gemRole`,
 because a missing role is the widest access, not the narrowest. The viewer
 token never carries a role.
 
-Uru checks the viewer role on the server, on every call: queries, actions,
+Uru enforces the viewer role on the server, on every call, on every way in
+(the Library, the Gem address and every Link): Gem code can narrow it and
+never widen it. Uru checks: queries, actions,
 job starts, job status and cancel (checked against the query, action or job
 that started the run), workflow starts, run reads and stops (checked against
 the workflow slot, as `kind` `workflow`), Dataset reads and writes, Dataset SQL, Gem storage
 and files (as storage), Library Excel file changes (the role must list the
 file in `editFiles`), uploads, outside database reads (the role must list
-the database in `outsideDatabases`), and the AI, persona and tool proxies (no
-viewer role may use a proxy; only full access may). Endpoints are not
+the database in `outsideDatabases`), bound tool calls from the page and
+their status and output reads (the role must name the tool role and the
+operation in `tools`; while `gem_role_tool_grants` is off, only full access
+may), server function calls (the role must list the function in
+`functions`, while `gem_role_server_functions` is on), and the AI and
+persona proxies (no viewer role may use them; only full access may).
+Endpoints are not
 role-checked; the data calls they make are. Hiding a screen in Gem code is
 not the check: Uru refuses the data behind it anyway. A query on a declared
 query needs the query grant, and also read on its Dataset when the query is
@@ -255,7 +312,7 @@ bound to one. A query `"all"` grant opens no Dataset. A refused call answers
 `reason` is `role_not_allowed` (the role does not grant the use) or
 `role_not_in_version` (the served Version does not list the viewer's role
 key). `details` names the use as the Gem asked for it: `kind` and `name` for
-a query, action, job or workflow, `datasetId` and `access` for a Dataset, `access` for
+a query, action, job, workflow or server function (`server_function`), `datasetId` and `access` for a Dataset, `access` for
 storage.
 
 In the browser, ask before you draw a control:
@@ -277,6 +334,39 @@ any viewer role. Jobs run as the Gem and are checked when they start. A
 job started during a viewer's request is checked again on each call: it is
 refused when that viewer no longer holds the role, is removed from the
 Share, or the Link ends or is paused.
+
+Work beyond the visitor's role runs only as the app. Use it on purpose, for
+work that serves no one person, and never hand a visitor data that their
+role does not reach. While the release switch `gem_service_identity` is off,
+`createUruGemContext(env)` and jobs act as the Gem with no approval, as above.
+
+### Runs as the app
+
+Uru is turning on a rule (release switch `gem_service_identity`): Gem code
+acts as the Gem itself, past the visitor's role, only for a use that the Gem
+owner approved. Declare each use the Gem needs in `uru.json`:
+
+```json
+{ "runsAsApp": ["server", "jobs", "workflows"] }
+```
+
+- `server`: a `createUruGemContext(env)` call, or a server call with no
+  viewer proof to a Gem with no roles. Without it the call is refused with
+  `viewer_not_proved`: pass the request to `createUruServerContext`.
+- `jobs`: a job that a schedule, an event, Run now or the Gem's own code
+  started. Without it the job's calls are refused with
+  `gem_service_identity_required`; a job a visitor started runs with that
+  visitor's role.
+- `workflows`: a visitor starts a declared workflow, which runs as its
+  run-as person. Without it the start is refused with
+  `gem_service_identity_required`.
+
+After you publish, ask the owner to approve the uses on the Gem page (Runs as
+the app). Only the owner approves, in their own signed-in session: a tool or
+an agent cannot. Ask for the fewest uses: a Gem whose server code always
+passes the request to `createUruServerContext` needs no `server` use. AI calls
+through the Uru AI provider need no use: any admitted visitor may make them,
+inside the Gem AI limits.
 
 ## Sign-in
 

@@ -60,7 +60,9 @@ const { rows } = await uru.tables.read({
   `(await uru.tables.live({ table, lastEventId }, { signal })).toResponse()`
   from a route, and read it in the page with `useLiveQuery` from
   `@uru-intelligence/app/react` (switch `dataset_live_updates`; a published
-  Version only). A notice carries no row: the page reads again. Declare `workspaceTables` in
+  Version only). A notice never carries a value: the page reads again. With
+  the switch `gem_table_live_rows`, any row rule works and a `change` names
+  in `rows` only the changed rows the viewer sees. Declare `workspaceTables` in
   `uru.json`, and ask a workspace owner or admin for a row rule that names
   the Gem. New code uses these calls.
 - Datasets (old path, still served): `uru.datasets.queryRows`, `insertRows`,

@@ -124,6 +124,19 @@ Datasets. No SQL text is sent to them.
   that they save nothing (`workspace_table_too_many_rows`). A workspace takes
   at most 20 table calls a second (`workspace_tables_rate_limited`: wait the
   retry time).
+- `workspace_tables` `op: batch` saves steps on one or more tables all or
+  none, with a `batch_key` that saves once. Where `gem_table_transactions` is
+  on, a step `{ "op": "read", "table": "products", "where": [...], "limit": 1,
+  "lock": "update" }` reads and locks rows, a later step uses a cell it read
+  (`{ "$step": 0, "row": 0, "column": "stock" }`, also in
+  `{ "$subtract": [<value>, 2] }`), and `{ "op": "assert", "name":
+  "in_stock", "left": <value>, "compare": "gte", "right": 2 }` stops the whole
+  batch when it does not hold (`workspace_table_assert_failed`). Take stock,
+  then write the order: read the product with a lock, assert `stock >= qty`,
+  update it to `stock - qty` with `id` and `expected` from the read, and
+  insert the order. A held lock fails with `workspace_table_lock_timeout`;
+  where the switch is off these steps fail with
+  `workspace_table_transactions_off`.
 - A workspace owner or admin changes a table. First run `op: check_change`
   with `change` and `expected_version`: Uru runs the change in the database and
   rolls it back. The answer gives the same `expected_version` to send again.
@@ -133,7 +146,17 @@ Datasets. No SQL text is sent to them.
 - `set_row_rule` lets one Gem reach only the rows its rule allows: `all_rows`,
   `own_rows` with a `column`, or `field_matches` with a `column` and
   `viewerAttribute` `user_id` or `email`. A table with no rule gives a Gem no
-  rows. `remove_row_rule` takes a rule away. `rename_field_option` renames a
+  rows. A Gem's live table updates follow the same rule: with the release
+  switch `gem_table_live_rows`, a viewer hears only of changes to rows the
+  rule shows them (now or just before the change).
+  `remove_row_rule` takes a rule away. Where the `gem_table_rules_v2`
+  switch is on, `set_named_row_rule` adds a named rule (who: `member`, `gem`,
+  `app_user`, `share_recipient`, `link_visitor`; optional Gem `roles`;
+  `actions` of `read`, `insert`, `update`, `delete`; `match` of `all_rows`,
+  `{all: [...]}` or `{any: [...]}` conditions) and `remove_named_row_rule`
+  takes one away by `name`. A Gem's named rules on a table combine with OR.
+  Uru enforces them; Gem code can only narrow them. The uru-gems skill's
+  tables reference has the full shape. `rename_field_option` renames a
   select or status option in every row. `retire_field` hides a field and
   keeps its values. Nothing is ever dropped.
 - `change_field_type` moves a field to another plain type (`text`, `number`,
@@ -141,6 +164,35 @@ Datasets. No SQL text is sent to them.
   each value in place. When a row holds a value the new type cannot take,
   nothing changes (`workspace_table_values_do_not_convert`, with the first
   rows): fix or clear those values, or add a new field and retire the old one.
+- Where table constraints are on for the workspace, three changes set field
+  rules that the database keeps on every write (else
+  `workspace_table_constraints_off`). `set_field_on_delete` with `onDelete`
+  `unlink`, `restrict` or `cascade` chooses what deleting a row of the linked
+  table does to the rows that link to it: remove the links, refuse the delete
+  (`workspace_table_delete_restricted`), or delete them too under your row
+  rules (`workspace_table_cascade_refused` when one is hidden from you or
+  not yours to delete; each is in its own row history). These refusals
+  also act on rows your row rules hide, so they tell you that hidden rows
+  link to the row. `set_field_checks`
+  sets the full list of check rules (`eq`, `neq`, `lt`, `lte`, `gt`, `gte`
+  with `value`, `between` with `min` and `max`, `one_of` with `values`,
+  `length` with `min` or `max`, `not_empty`); `check_change` counts the rows
+  that break a new rule, and the change is refused while any do
+  (`workspace_table_checks_broken`). A write that breaks a rule fails with
+  `workspace_table_check_rule_failed`, which names the field and rule.
+  `set_field_default` sets `{ "value": ... }`, `{ "now": true }` or `{
+  "viewer": "user_id" | "email" }`, or `null` to remove it. `op: list` shows
+  a field's rules in `rules`.
+- Where table schema steps are on for the workspace (else
+  `workspace_table_schema_steps_off`), `rename_table` (`to`) and
+  `rename_column` (column, `to`) rename a table or a field, relation fields
+  and linked tables too; row rules, indexes, links, formulas and row history
+  follow, and a call with the old name fails with `workspace_table_renamed`,
+  which names the new name. `backfill_field` (column, `expression`, a formula
+  with `prop("Name")`, and `rows`, at most 1,000) fills empty values of a
+  stored field; when rows are left, a backfill job fills the rest in pages of
+  500 rows. `workspace_tables_query` `op: backfills` shows each job's
+  progress. Apply the same backfill again to continue a job that stopped.
 - To see how one row changed, run `workspace_tables_query` `op: history` with
   `table` and the row `id`: its inserts, changes and deletes of the last 30
   days, newest first, at most 100 a page (send `next` as `before` for older
@@ -154,6 +206,11 @@ Datasets. No SQL text is sent to them.
   `expected` with the current `row_version` to restore over the change. A
   table made before row history began keeps none, so a delete there cannot be
   undone.
+- To put all the tables of one Gem back to one time, use the Gem's table
+  restore (`gem_query op="table_restore_plan"`, then `gem_control_plane
+  op="table_restore"`; see the uru-gems skill, "Put a Gem's tables back to one
+  time"). It lists the rows that change and the other Gems that use each
+  table first, and its `undo_point` takes it back.
 - To export every table, a workspace owner or admin runs `workspace_tables`
   `op: start_export`. Uru writes every row, the table shapes and a row count and
   hash per table into one JSON lines file and keeps it 7 days. One export
@@ -168,10 +225,18 @@ Datasets. No SQL text is sent to them.
   history, files or secrets. CLI: `uru tables export --out <file>`.
 - `op: list` gives each rule in plain words (`words`). Show the person those
   words, not the rule fields.
+- A Gem's page reads and writes tables with `window.uru.tables`, also in a
+  browser-only Gem (release switch `gem_tables_browser`). Uru reads the
+  viewer from the session and the row rules decide the rows; page code cannot
+  widen them. `window.uru.tables.live` follows one table from the page, with
+  notices of only the viewer's own changed rows. See the `uru-gems` skill,
+  workspace tables.
 - To check a rule, a workspace owner or admin runs `workspace_tables_query`
   `op: view_as` with `table`, `artifact_id` and `viewer`: `user_id` for a
   person (they must be able to open the Gem), `email` and an optional
-  `gem_role` for a visitor, or no viewer for what the Gem's jobs read. The
+  `gem_role` for a visitor, `kind` (`app_user`, `share_recipient` or
+  `link_visitor`) for an outside viewer, or no viewer for what the Gem's jobs
+  read. The
   answer is the rows that viewer sees through the Gem, at most 50, never more
   than the rule allows. It asks the person first, because other people's rows
   reach the chat. Each View as is recorded in the workspace activity.

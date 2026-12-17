@@ -44,7 +44,7 @@ or fallback spellings. The accepted root keys are exactly
 `appLibraryVersion`, `dependencies`, `servingMode`, `viewer`, `runtimeIntent`,
 `bindings`, `capabilities`, `dataset_mutation_allowed`, `storage`,
 `fileOutputs`, `roles`, `notices`, `visitorNotices`, `desktop`,
-`workspaceTables`, `tables`, `auth`, `limits`, and `outboundHosts`:
+`workspaceTables`, `tables`, `tableSteps`, `auth`, `limits`, and `outboundHosts`:
 
 ```json
 {
@@ -210,8 +210,8 @@ The remaining accepted root fields are operational/display inputs:
   newsletter" } }`. Each value is a strict object with only an optional
   `description` (up to 280 characters); a name is an uppercase
   environment-style identifier (`[A-Z][A-Z0-9_]*`). The old list form
-  `[{ "name", "scope": "server" }]` builds until 2027-01-06 with the info
-  finding GS-I7; from that date a build refuses it, so write the object form.
+  `[{ "name", "scope": "server" }]` gets the info finding GS-I7, and a build
+  refuses it where Uru has turned that refusal on, so write the object form.
   Secret values are never authored. Uru puts each secret
   in the environment of the Gem's server runtime before it starts, so a name
   that Uru or the runtime startup reads is refused. One secret value is at
@@ -465,6 +465,11 @@ The remaining accepted root fields are operational/display inputs:
   sort by. Uru adds what is missing when the
   Version is published, never when it is saved or previewed. See
   [Declare tables in uru.json](tables.md#declare-tables-in-urujson).
+- `tableSteps` is optional and needs `tables`: a list of at most 50 steps
+  that change the tables in a way the end state cannot say (rename a field
+  or a table, remove a field, fill a field from a formula). Each step names
+  a table that `tables` declares. See
+  [Rename, remove and fill with tableSteps](tables.md#rename-remove-and-fill-with-tablesteps).
 
 Keep all six binding arrays and all three capability keys in authored examples
 when possible, even though the schema permits omission, so review is

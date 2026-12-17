@@ -40,8 +40,8 @@ Keep these states separate:
 
 - **Current** is the editable source tree.
 - An **Edit** records one coherent source change.
-- A **Version** freezes one source revision. `version_save` builds it and
-  saves it in one call.
+- A **Version** freezes one source revision. `version_save` can return the
+  Version before its Build starts.
 - A **Build** compiles and checks that revision. A Version is `ready` only
   with a Build that succeeded.
 - A hosted **Release** deploys one ready Version. Uru makes it when a Share
@@ -77,7 +77,9 @@ full.
    tree in `files`.
 4. Change and save in one call: `gem_control_plane` `op="version_save"` with
    the `.gem` `path`, the changed `files`, a `message`, and
-   `base_source_revision_id`. A save changes nothing that people see.
+   `base_source_revision_id`. If `ready` is false and `poll` is set, use
+   `gem_query` `op="version_get"` for that Version until `ready` is true or
+   `failure` is set. A save changes nothing that people see.
 5. Check the behavior in a browser.
 6. Share once: `library_collab` `op="share_create"`. The first Share that
    follows the Gem is its first publish. `op="share_update"` changes a Share.
@@ -115,11 +117,12 @@ new Gem, and run its design check before you Publish.
 | Exact `uru.json` fields and limits | [`uru.json` field reference](references/uru-json.md) |
 | Publish a change, read the result, Redeploy, roll back, restore | [publishing](references/publishing.md#publish) |
 | Put a Gem's data back to one time | [data restore](references/publishing.md#put-a-gems-data-back-to-one-time) |
+| Put a Gem's workspace tables back to one time | [table restore](references/publishing.md#put-a-gems-tables-back-to-one-time) |
 | Share a Gem, editor Shares, general access, addresses, custom domains | [Shares, Links, and addresses](references/shares-and-links.md) |
 | Who is viewing, sign-in, roles, a private app for named people | [who is viewing](references/viewer.md) |
 | A team app with named people, roles and an admin page | [signed-in starter option](templates/tanstack-start-app-options/signed-in/README.md) |
 | Datasets, named queries, viewer storage, files a user or visitor uploads | [data](references/data.md) |
-| Workspace tables, typed rows, row rules | [workspace tables](references/tables.md) |
+| Workspace tables, typed rows, row rules, tables from a browser-only Gem's page | [workspace tables](references/tables.md) |
 | Connected accounts such as Gmail, sending email, tool roles, bindings, Gem secrets and API keys | [accounts, tools, and secrets](references/accounts.md) |
 | Program jobs, continuous workers, start, stop, and recover a job | [jobs](references/jobs.md) |
 | Schedules (run every morning or every hour), data triggers, button triggers on a click | [schedules and triggers](references/triggers.md) |
@@ -177,7 +180,7 @@ Keep build, runtime, permission, quota, and Share failures visible.
 
 - Do not use retired Gem authoring tools or metadata blocks.
 - Do not write internal runtime fields or put credentials in source or logs.
-- Do not build a sign-in in a Gem, or give roles from browser code. Gate on `viewer.gemRole?.key`.
+- Do not build a sign-in in a Gem, or give roles from browser code. Uru enforces app roles on every call, and Gem code can only narrow them, so do not add role guards to keep data safe; use `viewer.gemRole?.key` only to choose what to draw. Work beyond a visitor's role runs only as the app (`createUruGemContext`); an owner-approved service identity for it is being built behind the switch `gem_service_identity` (off).
 - Do not use old Dataset tools or SDK calls.
 - Do not add wrapper, sub-tool, connection-id, provider-route, or fixed
   connector-catalog fields to `uru.json`.

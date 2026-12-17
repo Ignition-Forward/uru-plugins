@@ -19,21 +19,25 @@
 4. Change the Gem and save it in one call: `gem_control_plane` with
    `op="version_save"`, the `.gem` root in `path`, the changed files whole in
    `files` (paths relative to the root), and a short `message`. The call
-   writes the files as one Edit, builds, and saves a Version. Do not validate,
-   build, or poll first.
+   writes the files as one Edit and requests a Build for that Version.
+   You do not need a separate `validate` or `build` call.
    - `ready: true` means the Version is built. Use `version.id`.
+   - `ready: false` with `poll` means Uru saved the Version and is preparing
+     it. Call `gem_query` with `op="version_get"`, `poll.gem_id` as `gem_id`
+     and `poll.version_id` as `version_id`. Check that same Version every few
+     seconds until `ready` is true or `failure` is set. Do not save again to
+     check progress.
+   - If `failure` is set, stop and read the reason. After a temporary problem
+     clears, use `version_retry` for that Version. If you change the source,
+     save a new Version.
    - A file that does not parse (a syntax error) is refused before the
      write, with `gem_source_tool_authority_uninspectable` and the file's
      path. Nothing is written or saved. Fix that file and call again.
-   - A build error fails the call with `build_not_ready` and the build's
-     diagnostics. No Version is saved, and the Edit stays in Current. Fix the
-     files and call `version_save` again.
-   - `gem_build_timeout` means a long build is still running. Call again; the
-     call reuses the finished build.
-   - If `ready` is false and `poll` is set, read `gem_query`
-     `op="version_get"` until `version.build_id` is set, as `poll.until`
-     says. This is rare. Stop when `lifecycle_state` is `failed`: the build
-     failed for good. Fix the files and save again.
+   - If the call fails with `build_not_ready`, Uru saved no Version.
+     The Edit stays in Current. Read the build errors, fix the files and
+     call `version_save` again.
+   - `gem_build_timeout` means a long build is still running. Check for a
+     Version of that exact source revision before you [retry](publishing.md#draw-the-version-boundary).
    Every source write needs `base_source_revision_id` (the
    `currentSourceRevisionId` of your last read or write). From an old state
    it gets `revision_conflict` with `newer_edits` and changes nothing: read
@@ -72,7 +76,7 @@
     editor uses every connection, Dataset and secret the Gem holds, as the
     person who put it in. An editor's saved Version reaches people only when the
     owner or an editor publishes it. Read [Shares](shares-and-links.md#shares)
-    first. Every Share write needs an `idempotency_key`. A write that answers
+    first. Include an `idempotency_key` with `share_create`. A write that answers
     `gem_share_route_pending` is saved; retry it with the same key.
 7. Verify the published result.
 8. For each later change that people must see, publish: `gem_control_plane` with
@@ -106,7 +110,9 @@ To see what changed before you save or publish, read with `gem_query`:
 
 To look at a saved Version before you publish it, `gem_control_plane`
 `op="version_preview"` with `version_id` opens it in its own preview. No Share
-moves. Check it with [browser checks](browser-checks.md).
+moves. If the result says `preparing`, wait a few seconds and retry the
+preview for the same Version. Open the preview only when it has a URL.
+Check it with [browser checks](browser-checks.md).
 
 When a save or build fails and its answer is not enough, read `build_logs`
 (the diagnostics of one build), `build_job` (a hosted compile by

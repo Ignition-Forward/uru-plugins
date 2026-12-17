@@ -46,7 +46,8 @@ After finishing a coherent unit of requested work, call `gem_control_plane`
 completed outcome. Send the changed `files` and the Gem's `path` in the same
 call, or save edits you already wrote by sending no `files`.
 
-`version_save` builds first, then saves, then waits for the Build to seal:
+`version_save` can return a saved Version before the Build starts.
+Some workspaces wait for the Build. Read the result before you retry.
 
 - `ready: true`: the Version is built and can be shared or published. No
   Share moved.
@@ -58,14 +59,19 @@ call, or save edits you already wrote by sending no `files`.
 - The call fails with `build_not_ready`: the source did not build. The
   details carry the build's diagnostics. No Version is saved, and with
   `files` the Edit stays in Current. Fix Current and save again.
-- The call fails with `gem_build_timeout`: a long build is still running.
-  Call again; it reuses the finished build.
-- `failure` is set: the build passed but the Version cannot run as built (an
-  unserved runtime capability, for example). Read the reason. A source fix
-  belongs in Current and needs a new saved Version.
-- `ready: false` with a `poll` object: call `gem_query` with
-  `op="version_get"`, its `gem_id`, and its `version_id` until
-  `version.lifecycle_state` is `ready` and `version.build_id` is set.
+- The call fails with `gem_build_timeout` when a long build is still running.
+  Check for the saved Version first. Retry only if no Version exists.
+- If `ready` is false and `poll` is set, Uru is preparing the saved Version.
+  Call `gem_query` with `op="version_get"` and the `gem_id` and `version_id`
+  from `poll`. Check that Version until `ready` is true or `failure` is set.
+  On the CLI, use `uru gems versions show <gem> <version>`.
+- If `failure` is set, stop checking. Uru could not prepare the saved
+  Version. Read the reason. A source fix belongs in Current and needs a
+  new saved Version.
+
+If a save times out, check the Versions list for the exact source revision.
+For a save without files, retry with the same source revision and the same
+key if you supplied one. Do not write the files again to check a save.
 
 Use `version_retry` when a saved Version's source can succeed after a
 temporary build or resource repair. Retrying the old Version never includes
@@ -81,7 +87,7 @@ It is part of the agent's normal completion responsibility for Gem work.
 
 In Uru chat there is a safety net: when a turn ends, Uru saves a Version of
 each Gem that the turn changed and left unsaved (message "Saved by Uru at the
-end of a chat turn."). It builds first, as `version_save` does, so a source
+end of a chat turn."). This automatic save builds first, so a source
 that does not build is not saved. It publishes nothing. It runs after the
 turn, so the agent does not see its result: save yourself when the build
 result matters. It saves the newest Edit the turn wrote, never a later one.
@@ -97,11 +103,11 @@ Publish is the one action that moves the Shares that follow a Gem. Call
 [library/name.gem] [--version <v>]`; operation id `gems.version_publish`).
 
 - With no `version_id`, send the Gem's `path` and the `source_revision_id`
-  of your last read or write. It builds and saves that exact state as
-  `version_save` does. An unchanged state uses the Version it has. Then it
+  of your last read or write. It saves that exact state and prepares the build.
+  An unchanged state uses the Version it has. Then it
   moves every Share that follows the Gem to that Version, and Uru makes the
   Release a server Gem needs.
-- With `path` and `files`, one call writes, builds, saves, and publishes. The
+- With `path` and `files`, Publish saves the files as one Edit first. The
   rules of `version_save` with `files` apply: name the Gem by its `.gem`
   `path`, and send no `gem_id`, `source_revision_id`, or `version_id`.
 - With `version_id`, it publishes that saved, ready Version and builds
@@ -109,28 +115,41 @@ Publish is the one action that moves the Shares that follow a Gem. Call
 - It moves Shares forward only. To go back, restore the older Version (a new
   Edit, `op="version_restore"` with `base_source_revision_id`) and publish, or
   pin one Share with `share_update`.
-- It does not move a pinned Share, a schedule, or an event rule. Each keeps
-  its own Version or Release target.
+- Pinned Shares and jobs stay on their targets. Jobs that follow the Gem move
+  by default. Send `move_jobs: false` to keep them on their current Release.
 
 The result has these fields:
 
 - `ready`, `failure`, `poll`: the same meaning as for `version_save`. When
   `ready` is false, `published` is false and no Share moved.
+  If the answer includes a build poll, read that exact Version with `version_get`.
+  Stop on failure or if a newer Version has replaced it.
+  When ready, finish Publish with that `version_id`, the same options and the
+  original request key. Omit the files and source fields. The CLI does this
+  for a Publish of Current. A missing reply is not a request to publish again.
 - `published`: Uru accepted the move.
-- `live`: true when every Share that follows the Gem serves the Version.
+- `live` is true when at least one Share follows the Gem, all such Shares
+  serve this Version, and the Gem address check is complete.
+- `reaches_viewers.state` gives the address check result. Zero waiting
+  Shares alone does not mean the address works.
 - `shares_following`: the Shares that follow the Gem.
 - `shares_waiting`: the Shares that do not serve the Version yet.
-- `shares_changed`: true when at least one Share follows the Gem.
+- `shares_changed` stays false when the call only checks an existing publish.
 - `next`: the next step in plain words, or null when nothing remains.
 - `scan`: the result of the check before Publish (see
   [Check before Publish](#check-before-publish)). When `scan.blocked` is
   true, `published` is false and no Share moved.
 
-The call waits up to 20 seconds for the Shares to move. A server Gem can need
-a new Release first, which takes longer. If `live` is false and `next` says
-that Shares still move, call again with the same `version_id`. If `next` says
-that some Shares did not move, they keep the Version they had; the same call
-tries them again.
+Publish can return while Shares are still moving. A Release can take
+longer. Check the same Version with `gem_query` and
+`op="version_get"`, or `uru gems versions show <gem> <version>`.
+Do not publish again to check progress. If `published` becomes false,
+check which Version is current before you do more work.
+
+When `shares_moving` is true, wait for the move to finish. If it stops with
+Shares still waiting, those Shares keep their previous Version. Retry Publish
+for that Version to move them. If the address check fails, inspect the Release
+before retrying or rolling back.
 
 A Gem with no Share can be published. Its first publish makes the Version
 live at the Gem's app address (`gem_query` `op="address_show"`), and only its
@@ -266,14 +285,16 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`).
 | GS-W10 | The live or test value of a flag setting (`"flag": true`) is not on or off, or not one of its `options`, so Gem code that reads it as a flag gets the default. It never stops Publish | Warning |
 | GS-W11 | A server function with `mcp: true` that is not `readsOnly`: an Agent can call it, and it can change data. It never stops Publish | Warning |
 | GS-W12 | An open link (`anyone`) and server functions that are not `readsOnly`: anyone with the link can call them. The function code decides what each caller may do. It never stops Publish | Warning |
-| GS-I2 | A Published viewer role that this Version widens (new queries, actions, jobs, Datasets or storage) | Info |
+| GS-W13 | The Version has `tableSteps`: the finding lists each table and field that its Release renames, retires or fills, so the person who publishes sees them. It never stops Publish | Warning |
+| GS-I2 | A Published viewer role that this Version widens (new queries, actions, jobs, Datasets, storage or bound tools) | Info |
 | GS-I3 | A Published viewer role that this Version narrows, and each role of a Gem that had no roles (everyone had full access) | Info |
 | GS-I4 | A Link pinned to an older Version still has a viewer role this Version removes | Info |
 | GS-I5 | The Gem has viewer roles and server code: a call made during a request without the viewer proof is refused unless it comes from `createUruGemContext` | Info |
 | GS-I6 | This Version changes the default viewer role, so people the Share gives no role get the new default | Info |
-| GS-I7 | `bindings.secrets` uses the old list form; builds refuse it from 2027-01-06. Write it as an object keyed by name | Info |
+| GS-I7 | `bindings.secrets` uses the old list form; builds refuse it once Uru turns the refusal on. Write it as an object keyed by name | Info |
 | GS-I8 | Each server function in `capabilities.server_functions`, with its labels | Info |
 | GS-I9 | A server function in `capabilities.server_functions` that no code file names, so a call of it gets `server_function_not_found` | Info |
+| GS-I10 | A Gem with `roles`: a tool role of `bindings.tools` that no action or job uses (so the page calls it with `uru.tools.execute`) and that a viewer role does not name in `tools`. The next step names the grant to add, `"tools": { "<tool role>": "all" }`. It never stops Publish | Info |
 
 Server files are job handler modules that `uru.json` declares, and files under
 `server/`, `jobs/`, `api/`, `functions/`, `pages/api/` or `app/api/`, and
@@ -446,6 +467,42 @@ CLI: `uru gems data-restore <gem> --at <time>` shows the plan; add
 `--plan-token <token>` to restore. While the Gem is rolled back,
 `--rolled-back` in place of `--at` picks the time the Version it rolled back
 from was last published.
+
+## Put a Gem's tables back to one time
+
+The table restore puts every workspace table the Gem uses back to its state
+at one time inside the 30 days of row history. The tables are the ones the
+newest Release declares (its `tables` block and table aliases) and the ones
+that give the Gem a row rule. A table renamed after that Release shows under
+its current name, and the restore uses the current table and field names: it
+puts rows back, never names. It is never part of Roll back. Only an owner or
+editor of the Gem runs it, and only where the workspace switch
+`gem_table_restore_point` is on (`gem_table_restore_point_off`, 403).
+
+1. Call `gem_query op="table_restore_plan"` with the Gem and `at`, an ISO date
+   and time with its zone. It changes nothing. `window` gives the `earliest`
+   time you can pick and the database `now`. For each table it returns
+   `state` (`restore`, `unchanged`, `not_found`, `no_history` or
+   `dataset_copy`), the rows that come back (`inserted`), change back
+   (`changed`) and go away (`deleted`), `links_added`, `links_removed`, and
+   `other_gems`: the other Gems that use the table and see the restore too.
+   A table that holds a Dataset stays as it is: use the data restore for it.
+   `mode` is `one_transaction` (up to 5,000 changed rows: all tables go back
+   or none), `pages` (up to 50,000: table by table, in pages) or `too_large`.
+2. Show the person the plan, the other Gems first. Restore only after they
+   say yes to it.
+3. Call `gem_control_plane op="table_restore"` with the same `at`, the
+   `plan_token` and an `idempotency_key`. It refuses with
+   `gem_table_restore_plan_stale` when a table changed after the plan: make
+   a new plan and show it again. A retry with the same key gives the first
+   result (`replayed: true`).
+
+The result gives each table's `result` (`restored`, `unchanged`, `skipped`,
+`partial`, `not_started`, `failed`) with its counts, `complete`, and
+`undo_point`. Every row that goes back writes row history. To undo the restore,
+plan and restore again with `at` set to `undo_point`: that puts back the state
+just before the restore. After a `partial` result, the same undo takes back
+the pages that went in.
 
 ## Remove private text from a Gem's history
 

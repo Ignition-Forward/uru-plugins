@@ -2,6 +2,25 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.10 - 2026-12-16
+
+- Explain how to follow a saved Gem Version while it builds. Explain how to finish Publish without sending files twice.
+
+## 0.6.9 - 2026-12-16
+
+- Fix the first save of a signed-in Full app Gem. The starter now uses the current format for secrets.
+
+## 0.6.8 - 2026-12-16
+
+- Explain how Gem roles limit the tools that a viewer can use.
+- Explain how to check a Gem save or publish after a lost reply.
+- Show how to sign in again on a private link and check which Version a viewer can open.
+
+## 0.6.7 - 2026-12-16
+
+- Explain how Uru checks each viewer's role and how a Gem can limit access further.
+- Show how to replace the old list of secrets with an object keyed by name.
+
 ## 0.6.6 - 2026-12-14
 
 - Link to each Gem starter’s SDK version and install the current CLI in the setup guide.

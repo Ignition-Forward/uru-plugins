@@ -5,6 +5,7 @@
 - [Source contract](#source-contract)
 - [Reading one saved state](#reading-one-saved-state)
 - [Libraries in an HTML Gem](#libraries-in-an-html-gem)
+- [Call an action from an HTML Gem](#call-an-action-from-an-html-gem)
 - [Size rules](#size-rules)
 - [Pictures, fonts, and other files a Gem serves](#pictures-fonts-and-other-files-a-gem-serves)
 - [Full-stack applications](#full-stack-applications)
@@ -145,6 +146,101 @@ Gem dark over one bad script would be worse than rendering the rest of the
 document. The Gem preview shows them above the running Gem — a published
 public page never does, because a visitor cannot act on them. Read the warnings
 after every build; a Gem that renders is not proof that everything in it ran.
+
+## Call an action from an HTML Gem
+
+A `single_file_html` Gem can call `window.uru.fn.action` on a Uru page
+that provides it. No package import is needed. Opening `main.html` on disk
+does not connect it to Uru.
+
+This example reads a stock count on page load. It assumes a **sample**
+read-only connector that returns `{ "count": 12 }`. For a real Gem,
+[discover and bind the tool](accounts.md#tool-discovery-to-gem-calls).
+Use its integration, operation, required inputs and result shape.
+For a Uru workspace table, use [workspace tables](tables.md) instead.
+
+`uru.json`
+
+```json
+{
+  "schema": "uru.gem.v2",
+  "schemaVersion": 2,
+  "framework": "single_file_html",
+  "entry": "main.html",
+  "servingMode": "static_prerender",
+  "runtimeIntent": {},
+  "bindings": {
+    "datasets": [],
+    "ai_models": [],
+    "personas": [],
+    "secrets": {},
+    "external_connections": [],
+    "tools": {
+      "stock": { "integration": "example_inventory", "operations": ["read_count"] }
+    }
+  },
+  "capabilities": {
+    "queries": [],
+    "jobs": {},
+    "actions": {
+      "readStock": {
+        "toolRole": "stock",
+        "operation": "read_count",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "report": { "const": "stock" },
+            "region": { "enum": ["north", "south"] }
+          },
+          "required": ["report", "region"],
+          "additionalProperties": false
+        }
+      }
+    }
+  },
+  "dataset_mutation_allowed": false
+}
+```
+
+`main.html`
+
+```html
+<!doctype html>
+<html lang="en">
+<title>North stock</title>
+<p id="stock" role="status">Loading stock…</p>
+<script>
+  async function loadStock() {
+    const status = document.getElementById("stock");
+    if (typeof window.uru?.fn?.action !== "function") {
+      status.textContent = "Stock needs a Uru page with action support.";
+      return;
+    }
+    try {
+      const reply = await window.uru.fn.action("readStock", {
+        report: "stock",
+        region: "north"
+      });
+      if (!reply.ok || reply.pending ||
+          !["succeeded", "cached", "refreshed"].includes(reply.state)) {
+        status.textContent = "Stock unavailable. Request state: " + reply.state;
+      } else if (!Number.isInteger(reply.result?.count)) {
+        status.textContent = "The report returned no stock count.";
+      } else {
+        status.textContent = "North stock: " + reply.result.count;
+      }
+    } catch {
+      status.textContent = "Could not load stock. Check access and try again.";
+    }
+  }
+  loadStock();
+</script>
+</html>
+```
+
+Use a read-only operation for automatic loads. Uru can reuse a recent
+answer. Check the [limits of action input](uru-json.md#limit-action-input)
+before choosing a tool.
 
 ## Size rules
 

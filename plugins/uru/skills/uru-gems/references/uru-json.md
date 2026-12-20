@@ -18,6 +18,7 @@ and [libraries in an HTML Gem](authoring.md#libraries-in-an-html-gem).
 ## Contents
 
 - [Location and shape](#location-and-shape)
+- [Limit action input](#limit-action-input)
 - [Viewer presentation](#viewer-presentation)
 - [Serving modes](#serving-modes)
 - [Framework and serving mode must agree](#framework-and-serving-mode-must-agree)
@@ -402,7 +403,8 @@ The remaining accepted root fields are operational/display inputs:
   named query. Its names must exist in `queries`. Actions and jobs accept the
   same three fields beside their existing target fields. The build keeps these
   schemas in the selected Version. Runtime calls validate input before execution
-  and output before reporting success. Generated `uru.generated.d.ts` types use
+  and output before reporting success. See [Limit action input](#limit-action-input).
+  Generated `uru.generated.d.ts` types use
   the same declarations. Do not write that file.
   `server_functions` is a list of at most 64 entries
   `{ name, mcp, readsOnly, input?, output? }`: `name` is a function name
@@ -482,6 +484,22 @@ exactly as shown. Build diagnostics may expose normalized storage names, but
 those names are not an authoring alias. Reject `serving_mode`, `runtime_intent`,
 `datasetMutationAllowed`, camelCase binding/capability keys, and any other
 unknown root or nested key.
+
+## Limit action input
+
+In `capabilities.actions.<name>.inputSchema`, use `const` for one fixed
+value and `enum` for a list of allowed values. List each mandatory field
+in `required`. Set `additionalProperties` to `false` to refuse other fields.
+The server checks the named action before it calls the tool. In the
+[HTML example](authoring.md#call-an-action-from-an-html-gem), changing
+`region` to `east` or `report` to another name fails this check.
+
+This schema limits only that action. A viewer can change page code.
+For a [viewer role](viewer.md#viewer-roles) that needs only this action,
+allow its name in `actions` and leave out `tools`. A separate direct tool
+call has its own permissions and does not use this action's schema.
+Never bind a tool that accepts arbitrary SQL for a fixed report. Choose a
+narrow read-only operation that enforces its limits at the data source.
 
 ## Viewer presentation
 

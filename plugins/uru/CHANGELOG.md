@@ -2,6 +2,10 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.11 - 2026-12-19
+
+- Remove the admin Block steps. Admin Items, `admin_items`, `uru workspace items`, `uru skills inventory` and the `--block` flags are gone.
+
 ## 0.6.10 - 2026-12-16
 
 - Explain how to follow a saved Gem Version while it builds. Explain how to finish Publish without sending files twice.

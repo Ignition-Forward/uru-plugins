@@ -87,7 +87,8 @@ groups and a layout, never rows. Each read runs as the reader.
 ## Row rules
 
 - Use `op: upsert` with `{row_id, fields}` row objects.
-- Set `row_id: null` to insert a row. Set it to the saved record UUID to update.
+- Insert with `{"fields":{"title":"Example"}}`. Omit `row_id` or set it to null.
+- To update, put the saved record UUID in `row_id` beside `fields`.
 - Put all customer values in `fields`, including fields named `id`, `row_id`,
   or `fields`.
 - Use `op: delete` with `row_ids` for a soft delete.

@@ -7,6 +7,7 @@ the program and return only the fields needed for the task.
 ## Contents
 
 - [Call a Gem operation](#call-a-gem-operation)
+- [Repair a saved script after a tool rename](#repair-a-saved-script-after-a-tool-rename)
 - [Offer tasks as tools](#offer-tasks-as-tools)
 - [Store named JSON values](#store-named-json-values)
 - [Run background jobs](#run-background-jobs)
@@ -49,6 +50,25 @@ can request approval but cannot approve its own action.
 
 If a call pauses for approval, wait for the person. Never repeat a write
 to bypass approval.
+
+## Repair a saved script after a tool rename
+
+When `UnknownTool` names a replacement, check the saved script or Workflow
+step that starts the refresh. A retry still uses the old name.
+
+1. In a new `execute`, run `return await tools.search({ query: "gems_fs_read" })`
+   for a Gem file read. Check the returned path with
+   `tools.search.describe({ paths: [path] })`. If the tool is missing, check
+   the account and access. Never substitute a write for a read.
+2. For an Executor script, replace `gem_fs_read` with `gems_fs_read` on
+   the affected call. Use the full path from search and omit `op`. Check
+   other Gem, Dataset and Workflow calls individually. Avoid a global rename.
+3. Test the read alone. Save the correction in the script the schedule runs.
+   If you cannot edit it, give its owner the old and new paths. Check which
+   writes already finished before you resume the refresh.
+
+In Gem runtime code, [check the tool declaration and use the Gem SDK](accounts.md#tool-discovery-to-gem-calls).
+Executor paths belong only in programs that run through `execute`.
 
 ## Offer tasks as tools
 

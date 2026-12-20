@@ -96,7 +96,9 @@ target.
   `openUrl`. It counts no open, and a workspace key or a Gem token may not
   call it.
 - A folder or Bundle link's `content.view.entries` are its items as they are
-  now, each with `ownerFirstName` and `modifiedAt` when the full view is on.
+  now, each with `ownerName` and `modifiedAt` when the full view is on.
+  `ownerName` is the full name for an item of the person who sent the
+  share, and only the first name for an item of anyone else.
   Send `item_id` with one entry's `itemId` to get that entry's `preview`.
   A folder or Gem entry gives the view with `preview` null: a folder's
   items are already in `entries`, and a Gem opens only in a browser.

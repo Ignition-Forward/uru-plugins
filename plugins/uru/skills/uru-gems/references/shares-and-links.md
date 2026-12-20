@@ -70,6 +70,10 @@ is a person's pin, and a pin to latest is refused. To roll back the whole
 Gem, publish the older Version (below). `expected_current_version_id` inside `version`
 makes the move compare-and-set.
 
+Set `search_indexing_disabled=true` to ask search engines to skip the Uru
+page and the Gem's own public address. This leaves the Gem's `robots.txt`
+file and visitor access unchanged. Use a gate to restrict access.
+
 Every Share still serves one exact Version at a time. Do not describe latest
 mode as serving mutable Current, the newest saved Version, or the newest row
 on each request. A publish moves every following Share to the Gem's

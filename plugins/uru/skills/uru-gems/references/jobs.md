@@ -49,6 +49,7 @@ and when to use a Gem job or a workflow, read
 - [Continuous workers](#continuous-workers)
 - [Program jobs](#program-jobs)
 - [Program job handlers](#program-job-handlers)
+- [Check who may start a job](#check-who-may-start-a-job)
 - [Start and stop a program job](#start-and-stop-a-program-job)
 - [Start a job later](#start-a-job-later)
 - [Recover a stuck job](#recover-a-stuck-job)
@@ -246,6 +247,27 @@ before each external write. Save a checkpoint after the matching write. Keep
 checkpoint data small, private, and safe to replay. Do not put secrets or raw
 source rows in progress messages or checkpoints. See [the `uru.json` program
 job reference](#program-jobs) for the full handler contract.
+
+## Check who may start a job
+
+A job has no viewer. Inside a job, `viewer.get()` throws
+`viewer_unavailable_in_job`. The handler has no trusted field that identifies
+the person, Agent, schedule or trigger that started it. Never use a name,
+ID or role from job input, a checkpoint or a run key as proof. An Agent can
+act for a person. That person's ID cannot identify the Agent.
+
+If a write needs a specific person, check the incoming request before
+starting the job. In a server request handler with a runtime token, use
+`const context = createUruServerContext(env, { request })` and
+`const viewer = await context.viewer.get()`. Stop if the call fails or
+`viewer.id` is null. On the server, compare that ID with the IDs your Gem
+allows for this write. Keep the write in that request. Never copy the
+viewer proof or personal details into the job.
+
+Use `context.jobs.start(...)` for work that can run without that proof.
+A direct job call or a schedule can skip your request handler. Set
+[viewer roles](viewer.md#viewer-roles) for the job and the data it uses.
+Check [Runs as the app](viewer.md#runs-as-the-app) for scheduled work.
 
 ## Start and stop a program job
 

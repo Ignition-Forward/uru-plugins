@@ -484,6 +484,11 @@ request is not proof of success or cancellation; poll until the Run is terminal.
 Keep an `error_id` for support. Do not show internal code names, secrets, raw
 provider replies, or private trace data.
 
+If a scheduled refresh reports `UnknownTool` and names a replacement,
+[repair the saved script](executor.md#repair-a-saved-script-after-a-tool-rename).
+Check which Release the schedule runs. Publishing leaves a pinned job on
+its selected Release.
+
 Use `runtime_stop`, `runtime_start`, and `runtime_restart` for a serverful Gem.
 Stop wakes on the next visitor request. Restart drops in-flight requests. To
 keep the Gem offline, revoke its Shares.

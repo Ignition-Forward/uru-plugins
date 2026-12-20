@@ -107,6 +107,24 @@ Check in with the person at these points, and wait for their answer:
 Use the [workspace brand](references/authoring.md#workspace-brand) in every
 new Gem, and run its design check before you Publish.
 
+## Uru fonts
+
+To use `Uru Inter`, `Uru Source Serif 4`, or `Uru JetBrains Mono`, add
+`<link rel="stylesheet" href="/vendor/fonts/uru-artifact-fonts.css">`
+to the Gem's own `<head>`. The runtime downloads this sheet but does not
+apply it to the Gem. Select the family in CSS, for example
+`font-family: "Uru Source Serif 4", serif;`.
+
+If Uru generates the HTML for a React Gem, add the link once in the browser
+entry module before rendering.
+
+```js
+const link = document.createElement('link');
+link.rel = 'stylesheet';
+link.href = '/vendor/fonts/uru-artifact-fonts.css';
+document.head.append(link);
+```
+
 ## Read the topic file for your task
 
 | Task | Read |

@@ -32,6 +32,65 @@ gives its `state`, its exact `rows`, its `last_change`, `row_rules` and
 before a data restore. A `no_access` Dataset is one the person cannot read:
 ask its owner for access; do not bind another Dataset in its place.
 
+### Existing Datasets in a browser-only React Gem
+
+Use this example for a React Gem that already uses a Dataset. For new data,
+use workspace tables when your workspace has browser access to tables.
+A table and a Dataset use different calls.
+
+Add the Dataset ID to `bindings.datasets` in `uru.json`. Pass the same ID to
+`window.UruSDK.useDataset` at the top of the React component. The Gem page
+supplies this function. It needs no server code or API key in the Gem.
+
+This example lists one page and adds an item. Replace `datasetId` with the
+bound ID. Use the property ID from your schema in place of `Name`.
+
+```jsx
+function Items({ datasetId }) {
+  const page = window.UruSDK.useDataset(datasetId, { limit: 25, offset: 0 });
+  const [name, setName] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const [problem, setProblem] = React.useState("");
+
+  async function add(event) {
+    event.preventDefault();
+    if (saving || !name.trim()) return;
+    setSaving(true);
+    setProblem("");
+    try {
+      await page.upsert([{ Name: name.trim() }]);
+      setName("");
+      page.refetch();
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : "Check the saved rows before you try again.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (page.error) return <p role="alert">{String(page.error)}</p>;
+  return (
+    <>
+      {page.loading && <p>Loading…</p>}
+      <ul>{page.rows.map(row => <li key={row.id}>{(row.fields ?? row).Name}</li>)}</ul>
+      <form onSubmit={add}>
+        <input aria-label="Name" value={name} onChange={event => setName(event.target.value)} disabled={saving} />
+        <button disabled={saving || !name.trim()}>Add item</button>
+      </form>
+      {problem && <p role="alert">{problem}</p>}
+    </>
+  );
+}
+```
+
+For a read-only view, omit the form and keep writes off. To allow a save,
+set `dataset_mutation_allowed` to `true` in `uru.json` and check that the
+viewer has write access. A filter in the page cannot protect private rows.
+Test in the Library and on a test link with the intended access. If a save
+times out, check the saved rows before you repeat it.
+
+See the [data app example](../templates/data-app/main.tsx) for the TypeScript types.
+
 ### Typed Dataset rows
 
 Run `uru gems types` in the Gem folder. It reads the Dataset ids in

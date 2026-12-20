@@ -128,8 +128,11 @@ The result has these fields:
   original request key. Omit the files and source fields. The CLI does this
   for a Publish of Current. A missing reply is not a request to publish again.
 - `published`: Uru accepted the move.
-- `live` is true when at least one Share follows the Gem, all such Shares
-  serve this Version, and the Gem address check is complete.
+- `live` confirms that the links that follow this Version have moved and
+  the Gem address check passed. This does not change access.
+- With publish verification on, the owner can get `owner_link_only: true`.
+  Only the private owner link follows this Gem. The counts exclude this
+  link. Check `live` and `reaches_viewers.state` for that private address.
 - `reaches_viewers.state` gives the address check result. Zero waiting
   Shares alone does not mean the address works.
 - `shares_following`: the Shares that follow the Gem.
@@ -151,12 +154,11 @@ Shares still waiting, those Shares keep their previous Version. Retry Publish
 for that Version to move them. If the address check fails, inspect the Release
 before retrying or rolling back.
 
-A Gem with no Share can be published. Its first publish makes the Version
-live at the Gem's app address (`gem_query` `op="address_show"`), and only its
-owner and editors can open it. `shares_following` is 0, and `next` tells you
-to call `library_collab` `op="share_create"` once to let other people open it.
-This is the same as the Gem page: **Publish for the first time** publishes,
-then opens Share. Publish never changes who can open the Gem.
+You can publish with no viewer Shares. Check the address and access with
+`gem_query` and `op="address_show"`. A ready Release alone does not prove
+that an address works. With no following link, there is no address check
+for that Version. Pinned links keep their Versions. Share only when the
+user asks you to give someone access.
 
 Do not publish half-done work. Publish when the user asks to publish the
 change, or when the task is to update what people see.

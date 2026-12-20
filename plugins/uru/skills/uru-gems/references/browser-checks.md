@@ -10,9 +10,25 @@ Check behavior, not only build success.
 - Keep published quota, retry, cached, queued, running, and failed states
   visible.
 
+## Choose the address for a saved Version
+
+When `version_preview` is ready, keep both addresses private.
+
+- For a Gem that reads a Dataset through `window.uru`, open
+  `library_version_url` (`libraryVersionUrl` in the CLI) in a new tab.
+  Sign in with edit access. If needed, select the Version in Library.
+  Check the rows inside the frame.
+- **Library can open a matching live Release.** Use a separate test Gem
+  and test data for write checks.
+- For a direct page check, `preview_url` (`previewUrl` in the CLI) opens the
+  Gem host. Its signed link lasts about two minutes. Request a new preview
+  for the same Version if it expires. This address can lack the Uru frame
+  that provides `window.uru`.
+
 ## Verifying a Gem you cannot see
 
-Use these checks for both the preview and the published share URL.
+Use the signed-in browser for Library checks. The script below starts a
+fresh browser without your Uru session.
 `curl` on a Gem that renders in JavaScript returns the empty shell — a `<div
 id="root">` and a script tag — with HTTP 200. A build that succeeded and a page
 that throws on first paint look identical from there.

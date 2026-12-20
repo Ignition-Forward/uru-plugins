@@ -138,23 +138,18 @@ with `needs_person`: the admin picks it in Uru or as themselves.
 
 A Bundle is off in your chats until a level turns it on, and then it loads
 its live Version. `settings_get` reads where it loads, as you see it:
-`inMyChats` (your own switch), `teams`, `wholeWorkspace`, `blocked` and
-`blockReason`, and `can` (what you may change; `can.teams` lists the team
-ids). `settings_set` changes it:
+`inMyChats` (your own switch), `teams`, `wholeWorkspace`, and `can` (what
+you may change; `can.teams` lists the team ids). `settings_set` changes it:
 
 - `in_my_chats`: your own switch. Anyone who can open the Bundle sets it.
 - `teams_add`, `teams_remove`, `whole_workspace`: a team admin or workspace
   admin who can edit the Bundle and share it. A Bundle loads for teams or
   for the whole workspace, not both (409 `skill_level_or_team`).
-- `block` with an optional `block_reason` (at most 500 characters): a
-  workspace Owner or Admin only, also for a Bundle they cannot open. A
-  Block wins over every level: the Bundle never loads in the workspace.
 
 Both follow the owner's Bundle settings switch: while it is off they are
 refused with 422, as the Settings tab is. A Run's own token may change only
-the caller's own `in_my_chats`: a team level, the whole workspace or a Block
-is refused with `needs_person`. To Block an Agent, Gem, skill or Workflow,
-or to list every item of the workspace, read `uru-workspace-admin`.
+the caller's own `in_my_chats`: a team level or the whole workspace is
+refused with `needs_person`.
 
 ## Reads: `bundles_query`
 
@@ -167,7 +162,7 @@ or to list every item of the workspace, read `uru-workspace-admin`.
 | `versions_compare` | `bundles.versions_compare` | Compare a Version with another Version, or with the list now. | `bundle`, `from` |
 | `version_preview` | `bundles.version_preview` | What Save version would keep now, and the next Version number. | `bundle` |
 | `needs_list` | `bundles.needs_list` | The apps it needs, each with your own status. | `bundle` |
-| `settings_get` | `bundles.settings_get` | Where it loads: In my chats, teams, the whole workspace, its Block. | `bundle` |
+| `settings_get` | `bundles.settings_get` | Where it loads: In my chats, teams, the whole workspace. | `bundle` |
 | `check_updates` | `bundles.check_updates` | The Source tab: pinned commit, new commits, last check. | `bundle` |
 
 `list` takes `q`, `folder_path`, `contains_item_id`, `cursor`, and `limit` (at
@@ -191,7 +186,7 @@ and the answer says whether you can share the item into one.
 | `publish` | `bundles.publish` | Make a saved Version live for everyone the Bundle is shared with. | `bundle`, `version`, `expected_live_version` |
 | `needs_map` | `bundles.needs_map` | Workspace admin: pick the offered account people see first for a Need. | `bundle`, `app`, `offer` |
 | `needs_unmap` | `bundles.needs_unmap` | Workspace admin: clear that pick. | `bundle`, `app` |
-| `settings_set` | `bundles.settings_set` | Change where it loads, or Block it (workspace admins). | `bundle`, one setting |
+| `settings_set` | `bundles.settings_set` | Change where it loads. | `bundle`, one setting |
 
 - `create` takes `description`, `folder_path` (a folder of this workspace you
   can edit; the Library root when left out), and `items` in order.
@@ -215,7 +210,7 @@ In an Uru thread these ops ask the person first, with this text:
 | `publish` | Changes what everyone the Bundle is shared with gets: they get this Version. |
 | `needs_map` | Changes the account people of this workspace see first for a Need of the Bundle. |
 | `needs_unmap` | Clears the account people of this workspace see first for a Need of the Bundle. |
-| `settings_set` | Changes where a Bundle loads for you, a team or the whole workspace, or Blocks it for everyone here. |
+| `settings_set` | Changes where a Bundle loads for you, a team or the whole workspace. |
 
 ## Import a plugin
 

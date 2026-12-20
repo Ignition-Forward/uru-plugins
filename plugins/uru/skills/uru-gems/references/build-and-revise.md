@@ -16,6 +16,12 @@
    `uru.json`, `init` writes one for you from the entrypoint you named — so
    supply your own root only when you need intent the default cannot express,
    such as a non-default `framework` or `servingMode`.
+   Read `plan` on `inspect`, `init`, and source writes before you build.
+   If `canBuild` is false, tell the person what `message` says.
+   They can still edit the draft. For a paused plan, give the organization
+   Owner or Billing contact the `billingUrl` when present. If Uru could not
+   check the plan, try `inspect` again. On a Gem Share read, check
+   `plan.canServe` before you say that people can open the Gem.
 4. Change the Gem and save it in one call: `gem_control_plane` with
    `op="version_save"`, the `.gem` root in `path`, the changed files whole in
    `files` (paths relative to the root), and a short `message`. The call
@@ -110,8 +116,10 @@ To see what changed before you save or publish, read with `gem_query`:
 
 To look at a saved Version before you publish it, `gem_control_plane`
 `op="version_preview"` with `version_id` opens it in its own preview. No Share
-moves. If the result says `preparing`, wait a few seconds and retry the
-preview for the same Version. Open the preview only when it has a URL.
+moves. Choose one `idempotency_key` for this preview. If the result says
+`preparing`, wait a few seconds and retry the same Version with the same key.
+If Uru says the preview is no longer available, use a new key to start
+a new preview. Open the preview only when it has a URL. Keep it private.
 Check it with [browser checks](browser-checks.md).
 
 When a save or build fails and its answer is not enough, read `build_logs`

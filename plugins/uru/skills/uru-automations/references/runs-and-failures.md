@@ -40,7 +40,8 @@ run that starts clears it.
 | A tool warning with reason `not_allowed` | A rule refused the call. Error code `tool_not_allowed`: the tool is not in the step's tool list, so add it there. |
 | A tool warning with reason `tool_error` or `unknown_outcome` | The tool failed, or its result is not known. Check the result before you try again. |
 | `automation_node_output_invalid` | The step's answer did not fill its output fields: a field is missing or has the wrong type or value. Make the step's instructions or its output field descriptions clearer. After 3 runs in a row fail this way, Uru pauses the workflow; turn it on again after the fix. |
-| `automation_input_unavailable` | The person the workflow runs as cannot use a skill, file or Gem that the step names. |
+| `step_skill_unavailable` | The person the workflow runs as cannot use a skill that the step names. Share the skill with them, or remove it from the step. |
+| The step reads **This step ran without some of its items** | The step's saved files, Gems and Datasets are suggestions, not limits. The person the workflow runs as could not open one, or it is not a Library item, so the step ran without it. The note names the item by its type and place, not by its name. Share the item with that person, or pick it again in the step. |
 | `automation_connection_rebind_required` | The workflow has a new owner. The new owner must pick their own connection in the builder. |
 
 ## Fix a failed step

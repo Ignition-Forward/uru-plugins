@@ -46,6 +46,9 @@ The results do not include Dataset revisions. Inspect the current tool schema
 for the page field names. Request small pages for large Datasets. Treat cursors
 as opaque.
 
+For a Dataset filter with `op: "is_null"`, omit `value` or set it to
+`true` to select empty cells. Set `value: false` to select filled cells.
+
 Use exact schema names or stable property IDs for fields. Tool rows keep
 record identity in `row_id` and customer values in `fields`. In Gem SDK rows,
 use `row.id` for record identity in advanced filters and `row.fields` for
@@ -53,8 +56,9 @@ customer values.
 
 ## Row changes and lost replies
 
-`dataset_rows` accepts `{row_id, fields}` objects for `upsert`. Set
-`row_id: null` to insert a row. Set it to a saved record UUID to update that
+`dataset_rows` takes a `fields` object for each row in an `upsert`. Insert with
+`{"fields":{"title":"Example"}}`. Omit `row_id` or set it to null to insert.
+Set `row_id` beside `fields` to the saved record UUID to update that
 row. Put all customer values in `fields`. `delete` and `restore` take `row_ids`;
 delete is a soft delete.
 

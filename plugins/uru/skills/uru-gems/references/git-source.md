@@ -68,18 +68,28 @@ The import response is an operation result, not proof that a Gem is ready. Keep
 the returned operation and Gem identities, then read status until the
 actual stage is `ready`, `needs_access`, `needs_configuration`,
 `needs_resource_grant`, `failed`, `canceled`, or
-`superseded`. A `ready` import can also carry `resourceReviewRequired: true`.
-That commit changed the resources the Gem needs, so Uru does not prepare or
-publish commits with those needs by itself. Read `resourceReview` for the
-named changes and report them to the user. Only the Gem's owner can approve.
-Ask the owner before calling `git_source_command` with `action=publish`, the
-held `import_id`, and the current policy's `expected_revision`. The call
-approves the current commit's resource requests and publishes its Version.
-In the app, the owner opens **Source → Commits → Review** and selects
-**Approve and publish vN** once the Version is ready. If Uru cannot list the
-change, the owner must compare `uru.json` with the last approved commit first.
-Grant any new access in Connections. `change-source` selects another branch
-or directory; only the owner may use it to approve different resource requests.
+`superseded`. A commit that changes resource requests can still build.
+While its stage is `preparing`, keep checking status. A resource review
+alone does not mean the Version is ready. If the import stops with an error,
+resolve that error first.
+
+When `resourceReviewRequired` is true, read `resourceReview.changes`.
+A built Version can wait at `needs_resource_grant`. A live Version can
+also have an open review. Tell the user what changed. If
+`approvalBlockedReason` is `owner_only`, give the user `reviewUrl` for
+`ownerName`, the Gem's owner. If there is no link, the owner can open
+**Source → Commits → Review** for that commit. The link opens the review.
+It gives no access.
+
+Wait for `versionReady` and `canApprove` before offering approval. If
+`changeNamed` is false, compare `uru.json` with the last approved commit
+first. The owner can select **Approve and publish vN**. With the owner's
+permission and as the owner, call `git_source_command` with `action=publish`,
+the held `import_id`, and the current policy's `expected_revision`. This
+approves the requests and publishes the Version. Grant any new access in
+Connections. Only the owner can approve different requests when using
+`change-source` to select another branch or directory.
+
 A retry names the original import or attempt and carries a fresh
 idempotency key for that user intent. The CLI accepts
 `--idempotency-key`; when it is omitted, it creates a UUID. A ref can move

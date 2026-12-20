@@ -79,7 +79,13 @@ const { rows } = await uru.tables.read({
 
 ## Browser client
 
-In Gem page code, make one client outside any component:
+For `single_file_html` without a package, check for
+`window.uru?.fn?.action` on the Uru page. Call
+`await window.uru.fn.action(name, input)` with the declared action name.
+See “Call an action from an HTML Gem” in the `uru-gems` skill's
+`references/authoring.md` for the source files and error handling.
+
+For a Gem that imports the package, make one client outside any component:
 
 ```ts
 import { createUruAppRuntimeClient } from '@uru-intelligence/app';

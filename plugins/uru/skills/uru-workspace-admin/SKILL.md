@@ -1,6 +1,6 @@
 ---
 name: uru-workspace-admin
-description: Help a workspace Owner, Admin or Auditor with the activity record and its export, Auditors, workspace tool rules, account approvals, Admin Items and Block, who pays for chat, spending limits, teams and invitations, Gem approval and link rules, Gem parts lists, hand-over, workspace setup, and Organization roll-up reads.
+description: Help a workspace Owner, Admin or Auditor with the activity record and its export, Auditors, workspace tool rules, account approvals, who pays for chat, spending limits, teams and invitations, Gem approval and link rules, Gem parts lists, hand-over, workspace setup, and Organization roll-up reads.
 ---
 
 # Uru workspace admin
@@ -48,25 +48,6 @@ sharing one item, read `uru-library`. For building a Gem, read `uru-gems`.
   person uses another person's account only after an admin approves their
   adoption (`connections.adoption_answer`). Read `uru-agents` for the
   `connections` operations.
-
-## Block an item
-
-- A workspace Owner or Admin Blocks a skill, Bundle, Agent, Gem or Workflow
-  of the workspace, with a reason people read. A Block wins over every
-  level: chats, Agents and Workflows of the workspace stop loading the item,
-  a blocked Agent never starts, a blocked Gem's tools never load, and a
-  blocked Workflow never starts and stops at its next step. Nothing is
-  deleted.
-- List every item with `admin_items_query` `op=list` (`kind`, `blocked`,
-  `search`). It lists the items you can open and every item a level or a
-  Block names, at most 500 (`truncated`); `others` counts the rest. Built-in
-  skills are in `library_query` `op=skill_inventory`.
-- Block with `admin_items` `op=block` (`item_id`, `reason`), clear it with
-  `op=unblock`. Anyone who is not a workspace Owner or Admin gets 403
-  `item_block_forbidden`. A chat's own token gets `needs_person`: the admin
-  does it on Admin Items or with the CLI.
-- A Bundle's Block also sits on its Settings tab: `bundles` `op=settings_set`
-  with `block` and `block_reason` (read `uru-library`).
 
 ## Platform settings
 
@@ -119,8 +100,7 @@ sharing one item, read `uru-library`. For building a Gem, read `uru-gems`.
 | Workspace tool rules | Workspace > Integration Policies | `rules_query` `op=get`, `rules` `op=add`, `remove` (`target: "workspace"`) | `uru rules get --workspace-rules`, `uru rules add --workspace-rules --not-allowed <app:action>` |
 | Own accounts in Gems | Workspace > Integration Policies | `rules` `op=viewer_accounts_set` | `uru rules viewer-accounts on`, `off` |
 | Account offers and adoptions | Integrations > Approvals | `connections` `op=offer_answer`, `adoption_answer` | `uru connections offer answer`, `adoption answer` |
-| Every item and its Block | Admin > Items | `admin_items_query` `op=list`; `admin_items` `op=block`, `unblock` | `uru workspace items list`, `uru workspace items block --data '{"item_id":"...","reason":"..."}'`, `uru workspace items unblock` |
-| A Bundle's levels and Block | Bundle > Settings | `bundles_query` `op=settings_get`; `bundles` `op=settings_set` | `uru bundles settings get`, `uru bundles settings set` |
+| A Bundle's levels | Bundle > Settings | `bundles_query` `op=settings_get`; `bundles` `op=settings_set` | `uru bundles settings get`, `uru bundles settings set` |
 | Gem rules | Workspace > Integration Policies > Gem approvals | none | none |
 | Gem parts list | Gem page, Advanced tab | `gem_query` `op=parts_list` | `uru gems parts` |
 | Who pays for chat turns | Settings › Chat | `platform_settings_query` `op=payer_get`; `platform_settings` `op=payer_set` | `uru workspace payer get`, `uru workspace payer set --data '{"mode":"uru_credits"}'` |

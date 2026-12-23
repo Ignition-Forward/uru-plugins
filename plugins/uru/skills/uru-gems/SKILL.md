@@ -83,8 +83,13 @@ full.
 5. Check the behavior in a browser.
 6. Share once: `library_collab` `op="share_create"`. The first Share that
    follows the Gem is its first publish. `op="share_update"` changes a Share.
-7. For each later change that people must see, publish:
-   `gem_control_plane` `op=version_publish`. Then verify the result.
+7. After each change that a viewer can see, draft the
+   [What changed lines](references/build-and-revise.md#draft-the-what-changed-lines):
+   read `gem_query` `op="what_changed_get"`, then replace the draft with
+   `gem_control_plane` `op="what_changed_set"`.
+8. For each later change that people must see, publish:
+   `gem_control_plane` `op=version_publish`, with the draft lines as
+   `what_changed`. Then verify the result.
 
 `op="release_create"` and the retry ops are repair tools, not part of this
 path.
@@ -198,7 +203,7 @@ Keep build, runtime, permission, quota, and Share failures visible.
 
 - Do not use retired Gem authoring tools or metadata blocks.
 - Do not write internal runtime fields or put credentials in source or logs.
-- Do not build a sign-in in a Gem, or give roles from browser code. Uru enforces app roles on every call, and Gem code can only narrow them, so do not add role guards to keep data safe; use `viewer.gemRole?.key` only to choose what to draw. Work beyond a visitor's role runs only as the app (`createUruGemContext`); an owner-approved service identity for it is being built behind the switch `gem_service_identity` (off).
+- Do not build a sign-in in a Gem, or give roles from browser code. Uru enforces app roles on every call, and Gem code can only narrow them, so do not add role guards to keep data safe; use `viewer.gemRole?.key` only to choose what to draw. Work beyond a visitor's role runs as the Gem (`createUruGemContext`), with no approval step.
 - Do not use old Dataset tools or SDK calls.
 - Do not add wrapper, sub-tool, connection-id, provider-route, or fixed
   connector-catalog fields to `uru.json`.

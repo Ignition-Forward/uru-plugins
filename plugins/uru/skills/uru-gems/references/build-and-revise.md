@@ -4,6 +4,7 @@
 
 - [Build steps](#build-steps)
 - [Revise a Gem](#revise-a-gem)
+- [Draft the What changed lines](#draft-the-what-changed-lines)
 
 ## Build steps
 
@@ -59,7 +60,8 @@
    another workspace names the Gem by `gem_id`: write with `fs_batch_write`,
    then `version_save` with no `files` and the written `source_revision_id`.
    For one small file, use `fs_write` or `fs_patch`, then that save. Use
-   `fs_sync` to delete or send a large tree. New paths need `create=true`.
+   `fs_sync` to delete or send a large tree. For a new file with
+   `fs_write`, set `create=true`.
    `fs_mkdir`, `fs_rm`, `fs_mv` and `fs_cp` change one path as one Edit.
    `fs_patch_preview` (`gem_query`) shows what a patch would write and
    changes nothing.
@@ -133,6 +135,38 @@ checks of one deployment or Version.
 
 A Git-backed Gem is the one exception: its source is read-only here. Read
 [Git-backed Gems](git-source.md).
+
+### Draft the What changed lines
+
+People who open a Gem read up to 5 short lines about what a Publish changed.
+You draft the lines; a person approves them on Publish. After each change
+that a viewer can see, on a Gem that is already published:
+
+1. Read `gem_query` `op="what_changed_get"`. `draft` holds the lines for the
+   next Publish. `last_approved` holds the lines of the last approved Publish.
+2. Replace the draft: `gem_control_plane` `op="what_changed_set"` with the
+   whole list in `lines`, 1 to 5 of `{ text, page?, part? }`. Say everything
+   that is new since the last Publish, not only your last change. Join small
+   changes, and take out a line that is no longer true.
+
+Write plain words about what the viewer can now see or do, one short sentence
+in each line. Use no names, numbers or private data from the chat, and no
+table, file or secret names. Add `page` (a path such as `/orders`) when the
+change is on one page. A change that no viewer can see needs no line.
+
+Add `part` only for a mark that you added to the page. When you build a new
+Gem, mark its main regions (a header, a table, a chart, a form) with
+`data-uru-part="<id>"`, or `<UruPart id="<id>">` when the installed
+`@uru-intelligence/app/react` exports it. Use the ids of `gem.parts.json`
+when the template has them. An id starts with a lower-case letter and has at
+most 40 lower-case letters, digits, `-` or `_`. The share page shows "Show
+me" on a line only when the Gem frame reports that part; other lines keep
+only their words.
+
+The draft publishes nothing. Only the Gem's owner and editors see it, and the
+Publish window opens with it. When you publish in chat, send the draft lines
+as `what_changed` ([Publish](publishing.md#publish)). The CLI has
+`uru gems what-changed get` and `uru gems what-changed set`.
 
 ### Another chat edits the same Gem
 

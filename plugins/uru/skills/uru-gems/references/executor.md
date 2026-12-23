@@ -173,15 +173,18 @@ with `{ shared: true, sharedWriteConfirmed: true }`. On No, do not send it.
 The flag is a notice, not an access control.
 
 Each value is limited to 256 KiB of JSON. A key has 1 to 1000 UTF-8 bytes.
-One Gem holds at most 20 MB (20,971,520 bytes) for all scopes and all viewers
-together; a write that goes over fails and changes nothing. Public request
-bodies have a 100 KB limit. List pages contain at most 100 keys. Values have
-no expiry. When the Gem's last share is removed (unpublish), Uru deletes
+All values of all scopes and viewers count, with uploads and output files, in
+the Gem's one storage limit: 1 GB, or `limits.storageMb` in `uru.json`. A write
+that goes over fails with `gem_storage_quota_exceeded` and changes nothing.
+Public request bodies have a 100 KB limit. List pages contain at most 100
+keys. Values have no expiry. When the Gem's last share is removed (unpublish), Uru deletes
 every personal and shared value of the Gem. A later publish starts with empty
 storage. The owner and the Gem's editors see the use and the shared keys on
 the Gem's Advanced tab, and with `gem_query` `storage_usage`,
 `storage_shared_list`, and `storage_shared_get`. They delete shared keys with
-`gem_control_plane` `storage_shared_delete` and `storage_shared_clear`. No
+`gem_control_plane` `storage_shared_delete` and `storage_shared_clear`. They
+list the files the Gem wrote with `gem_query` `output_files` and delete one with
+`gem_control_plane` `output_file_delete`. No
 operation reads a viewer's personal data. Uru stores the values in a shared
 Postgres table and derives their scope on the server; it does not create a
 database or table for each Gem.

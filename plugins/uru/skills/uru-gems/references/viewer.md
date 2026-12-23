@@ -335,38 +335,13 @@ job started during a viewer's request is checked again on each call: it is
 refused when that viewer no longer holds the role, is removed from the
 Share, or the Link ends or is paused.
 
-Work beyond the visitor's role runs only as the app. Use it on purpose, for
-work that serves no one person, and never hand a visitor data that their
-role does not reach. While the release switch `gem_service_identity` is off,
-`createUruGemContext(env)` and jobs act as the Gem with no approval, as above.
+### Work as the Gem
 
-### Runs as the app
-
-Uru is turning on a rule (release switch `gem_service_identity`): Gem code
-acts as the Gem itself, past the visitor's role, only for a use that the Gem
-owner approved. Declare each use the Gem needs in `uru.json`:
-
-```json
-{ "runsAsApp": ["server", "jobs", "workflows"] }
-```
-
-- `server`: a `createUruGemContext(env)` call, or a server call with no
-  viewer proof to a Gem with no roles. Without it the call is refused with
-  `viewer_not_proved`: pass the request to `createUruServerContext`.
-- `jobs`: a job that a schedule, an event, Run now or the Gem's own code
-  started. Without it the job's calls are refused with
-  `gem_service_identity_required`; a job a visitor started runs with that
-  visitor's role.
-- `workflows`: a visitor starts a declared workflow, which runs as its
-  run-as person. Without it the start is refused with
-  `gem_service_identity_required`.
-
-After you publish, ask the owner to approve the uses on the Gem page (Runs as
-the app). Only the owner approves, in their own signed-in session: a tool or
-an agent cannot. Ask for the fewest uses: a Gem whose server code always
-passes the request to `createUruServerContext` needs no `server` use. AI calls
-through the Uru AI provider need no use: any admitted visitor may make them,
-inside the Gem AI limits.
+`createUruGemContext(env)`, jobs and the workflows a visitor starts act beyond
+the visitor's role. No one approves this first. Use it on purpose, for work
+that serves no one person, and never hand a visitor data that their role does
+not reach. A person connects an account once, and that is the approval for
+that account. Leave `runsAsApp` out of `uru.json`: Uru ignores it.
 
 ## Sign-in
 
@@ -410,7 +385,10 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   providers on now; `uru.auth.signOut()` and `uru.auth.leave()` end it.
 - In a frame of its Uru share page, the same calls work: the share page runs
   each step on the Gem's address and reloads once after a sign-in, sign-out
-  or leave. Keep state the person needs after sign-in in storage or the URL,
+  or leave. The preview in the Uru Library works the same: a Gem with its own
+  sign-in shows its sign-in there too, also to its owner, and Library access
+  gives no app role. Test as the owner by adding your own address to the people
+  list. Keep state the person needs after sign-in in storage or the URL,
   not only in page memory. `signInWith` comes back to the share page.
   Errors are `UruAuthError` with `reason` (`code_wrong`, `too_many` with
   `retryAfterSeconds`, `sign_in_refused`, `bot_check_failed`, `store_down`,
@@ -430,10 +408,6 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
 - After sign-in, `uru.viewer.get()` answers kind `app_user` with a per-Gem
   user id in this Gem and `person: { email, name }`. Gem code never gets the
   session token.
-- Uru shows a person with no Uru account a small "Made with Uru" badge in the
-  bottom left corner of a Gem whose Version names `auth.providers`; other
-  Gems get a slim closable bar at the top instead. Keep the bottom left
-  corner free of controls. The Gem cannot hide either.
 - A Gem with server code on Workers (framework `tanstack_start` or
   `server_function`, serving mode `top_level_app`) can sign visitors in too.
   Every request to it needs a session, except a GET or HEAD of a file Uru
@@ -453,8 +427,13 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   new Version before the live Gem asks visitors to sign in.
 - An agent reads and changes these settings for an owner or editor with the
   tool `gem_sign_in` (`op` `settings`, `settings_set`, `people_list`,
-  `person_invite`, `person_remove` and `person_restore`). `settings_set`
-  changes only the fields you send. Removing or blocking a person ends their sessions at once: ask first.
+  `person_invite`, `person_remove`, `person_restore` and `person_role_set`).
+  The people list, every change of a person, and a `settings_set` that changes
+  who can join, the domains, the workspaces, the default role or the join
+  roles need a person who can change the Gem's sharing: its owner, or an
+  editor while Editors can share is on. Another editor gets 403
+  `share_forbidden`: tell them to ask the owner.
+  `settings_set` changes only the fields you send. Removing or blocking a person ends their sessions at once: ask first.
   Gem code cannot call this tool.
 - Google sign-in uses Uru's Google app, or the workspace's own Google app
   when the owner picks `workspace`. A workspace Owner or Admin reads or
@@ -467,24 +446,12 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   list, and the Link stops asking for its email code while the served
   Version declares sign-in and runs no server code. A passcode Link never
   moves. The owner gets an Activity notice per Share with an Undo.
-- A signed-in visitor can see, export and ask to delete their own data in
-  the Gem (once Uru releases this): `uru.auth.myData()`,
-  `uru.auth.exportMyData()`, `uru.auth.askToDeleteMyData()` (answers a
-  one-time `receipt`; show it) and `uru.auth.deleteRequestStatus(receipt)`.
-  Errors add `data_rights_off`, `visitor_not_signed_in`, `request_open` and
-  `request_unknown`. The owner gets an Activity notice and answers on the
-  Gem's Data requests card, or an editor uses `gem_query`
-  `op="visitor_data_requests"`, `gem_control_plane` `op="visitor_data_run"`
-  with `request_id` (asks first; it cannot be undone) and
-  `op="visitor_data_refuse"` (`uru gems visitor-data list|run|refuse`). Name
-  in `keep_dataset_ids` a Dataset whose rows other people still need: its
-  rows stay without the visitor's name.
-- A visitor whom the sign-in does not let in can ask the owner for access
-  (once Uru releases this): `uru.auth.sendAccessCode({ email })` answers
+- A visitor whom the sign-in does not let in can ask the owner for access:
+  `uru.auth.sendAccessCode({ email })` answers
   `{ attempt }`, then `uru.auth.askForAccess({ email, attempt, code, note })`
   sends the ask (the note is optional, at most 500 characters). Both answer
   the same for every address, so show "If you can ask, the owner will see
-  it" and never say whether the address is known. Errors add `asks_off`.
+  it" and never say whether the address is known.
   The owner answers on Home and on the Gem's details page. Give access puts
   the address on the people list and Uru emails the person. Decline closes
   the ask, gives no access, and Uru emails the person that the owner

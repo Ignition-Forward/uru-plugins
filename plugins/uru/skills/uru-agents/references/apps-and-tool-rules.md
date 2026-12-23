@@ -32,9 +32,16 @@ accounts. Use the `connections` family for the person's own accounts:
   `allowed_actions`, `denied_actions`) and `connections.adoption_answer`
   (`request`, `answer`). A member who is not an admin gets 403. Workspace
   membership alone never gives anybody an account.
-- Actions are ids, not names. An offer lists its actions in `offered_actions`
-  as `id` and `name`; send the ids. For your own account, read them in
-  `actions` of `connections_query.get`.
+- Use action IDs. For a shared account, call `connections.list` with
+  `source: "offered"` and `offer` set to the offer ID. Read every page of
+  `offerActions`. Pass `nextCursor` as `cursor` with the same filters until
+  it is null. Approve only IDs with `offered=true`. For your own account,
+  read `actions` from `connections.get`.
+- Omit `denied_actions` to keep existing denials. Sending it replaces the
+  entire list. Keep every ID with `denied=true` across all pages, even if
+  `offered=false` or the action has no name. Remove a denial only when the
+  user explicitly requests it. If the full list cannot fit, stop and explain
+  the limit. Never send a partial list.
 - `connections.gem_tool_offer` (`gem`, `tool`) lets the Gem owner offer one
   task of the Gem as a tool; `offered: false` stops offering it. Without its
   `definition` nothing is offered: the answer waits for `gem_owner` and gives

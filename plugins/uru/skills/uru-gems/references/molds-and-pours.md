@@ -6,7 +6,6 @@
 - [Make one Gem from a Mold](#make-one-gem-from-a-mold)
 - [Fill the blanks](#fill-the-blanks)
 - [Set up a Pour's own data and accounts](#set-up-a-pours-own-data-and-accounts)
-- [Many Gems at once](#many-gems-at-once)
 - [Built-in Molds](#built-in-molds)
 - [Make and manage a Mold](#make-and-manage-a-mold)
 - [Mark the blanks of a Mold](#mark-the-blanks-of-a-mold)
@@ -177,34 +176,6 @@ read and edit all code, every Editor of the source sees the values, and older
 Versions, copies and backups may keep them. Do not put passwords, keys or
 private client data in a blank.
 
-## Many Gems at once
-
-Use a batch only when the person asks for the same Gem many times, for
-example one page for each client in a Dataset. For one Gem, use `pour`. The
-release switch `gem_pour_batches` must be on.
-
-- `gem_control_plane op=pour_batch_start` takes `mold_version_id`,
-  `dataset_id`, `idempotency_key`, and `row_ids` or `all_rows=true` (at most
-  25 rows). It makes one Gem for each row. `part_columns` says which column
-  fills which blank (blank id to column name or id); `title_column` names each
-  Gem after the Mold title. The acting user needs read access to the rows. Row
-  values go only into each Gem's `gem.values.json`.
-- Show the person each blank's `guide` when you pick `part_columns`. A
-  batch never guesses a value: a blank with `matches` fills only from a
-  listed row value.
-- Start with `trial=true` and show the person the first Gem, then send
-  `pour_batch_control batch_action=continue`.
-- Read the results with `gem_query op=pour_batch_read` (one batch) or
-  `op=pour_batch_list`. A failed row names a code and the blank, never the
-  value. Fix a made Gem with `pour_fill`, or send `batch_action=retry`.
-  `cancel` stops new rows and keeps the Gems already made; `leave_out` skips
-  rows (`item_ids`).
-- Each row makes at most one Gem. A repeated `idempotency_key` returns the
-  same batch. A row already used with this Mold Version shows `already_made`
-  with the earlier Gem, unless `pour_again=true`.
-- Limits: 25 rows per batch, 3 open batches per user, 3 tries per row. A
-  batch never publishes, shares or sends.
-
 ## Built-in Molds
 
 Uru ships four bases, listed in `builtInMolds`, each with its blanks in
@@ -297,8 +268,8 @@ never changes, a `label`, a `type` (`title`, `short_text`, `text`, `color`,
   never changes what you may do or who you act for.
 - `matches` maps a row value to the part value it gives, for example
   `{"Gold": "#d4af37"}`, at most 100 entries; a picture takes none. Case and
-  extra spaces do not matter. In a batch, a row value with no match fills
-  nothing and the row shows `fill_match_missing`.
+  extra spaces do not matter. Uru does not apply the matches: use them when
+  you fill the blank from a row, and ask the person when a value has no match.
 
 1. Run `gem_query op=mold_part_find` with a `sample` value (CLI: `uru gems
    mold find <gem> --sample <text>`). It lists every file and line where the

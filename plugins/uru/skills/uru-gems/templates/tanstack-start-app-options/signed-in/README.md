@@ -43,5 +43,5 @@ need them to keep its data safe. Gem code can narrow a role, never widen it.
    binding (`gem_row_rules` `op="save"`, `kind="own_rows"`) with an owner
    field. The roles still decide who may write.
 
-The option pins `@uru-intelligence/app` 3.0.1: the server viewer proof and
+The option pins `@uru-intelligence/app` 3.1.0: the server viewer proof and
 `people` need 2.5.0 or later.

@@ -214,6 +214,15 @@ they refuse with `dataset_file_tools_off`.
 restricted `dataset_rows` relation. Name each Dataset and use an account with
 manage access.
 
+A statement has at most 100,000 characters. It reads and writes `dataset_rows`
+only, with plain SQL functions. It fails with `sql_name_not_allowed` when it
+uses a PostgreSQL system table, a name that starts with `pg_`, a function with
+a schema in front of its name, a type or function that names database objects
+(`regclass`, `format_type`), or a function that changes a setting or runs SQL
+from text (`set_config`, `query_to_xml`), also when a text value holds one of
+those two names. It fails with `sql_not_whole` when a quote, a comment or a
+parenthesis has no partner.
+
 For `dataset_sql`, a result capped by `max_rows` sets `hasMore`. Pass its
 `nextCursor` back as `cursor`, with the same `sql`, `dataset_ids` and
 `max_rows`, to read the next page.

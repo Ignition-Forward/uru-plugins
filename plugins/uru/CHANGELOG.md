@@ -2,6 +2,20 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.13 - 2026-12-23
+
+- Explain the Library shortcut and upload status, and what Gem link search and preview messages mean.
+- Explain the missing account and Dataset role warnings that show before a Gem release.
+
+## 0.6.12 - 2026-12-22
+
+- Start new Gems on Gem SDK 3.1.0, and explain Gem parts in the SDK guide.
+- Explain Gem tables: one-step restore, rename steps that keep tables other Gems use, and batch limits.
+- Explain how hidden rows stay hidden from Gem pages, and how Gem roles and Links decide who can read.
+- Explain publishing, preview copies of Datasets, and how to check a Gem after a lost reply.
+- Explain queued Workflow runs and step accounts that are not available.
+- Explain what was shared with you in the Library.
+
 ## 0.6.11 - 2026-12-19
 
 - Remove the admin Block steps. Admin Items, `admin_items`, `uru workspace items`, `uru skills inventory` and the `--block` flags are gone.

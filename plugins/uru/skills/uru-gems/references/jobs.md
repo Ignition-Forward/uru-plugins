@@ -267,7 +267,7 @@ viewer proof or personal details into the job.
 Use `context.jobs.start(...)` for work that can run without that proof.
 A direct job call or a schedule can skip your request handler. Set
 [viewer roles](viewer.md#viewer-roles) for the job and the data it uses.
-Check [Runs as the app](viewer.md#runs-as-the-app) for scheduled work.
+Scheduled work runs [as the Gem](viewer.md#work-as-the-gem).
 
 ## Start and stop a program job
 

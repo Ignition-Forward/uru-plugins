@@ -423,7 +423,7 @@ The remaining accepted root fields are operational/display inputs:
 - `dataset_mutation_allowed` and `storage` are optional booleans. The first
   requests published dataset writes; the second requests Gem storage: one
   store per Gem with a personal scope for each viewer and one shared scope,
-  at most 20 MB per Gem (see
+  in the Gem's one storage limit (see
   [Executor operations](executor.md#store-named-json-values)). Both still
   require owner binding, policy, and build/runtime proof.
 - `notices` is an optional boolean. `true` lets this Version send notices with
@@ -644,7 +644,7 @@ default and refuses a value over the platform cap.
 | `toolCallsPerMinute` | 60 | 600 | Calls a minute to one Gem tool by one caller |
 | `aiRepliesPerViewerPerDay` | 50 | 100,000 | AI replies a UTC day for each viewer (`null`: no limit) |
 | `aiBudgetUsdPerMonth` | 20 for a new Gem | 1,000,000 | The Gem's AI cost in US dollars a UTC month (`null`: no budget) |
-| `storageMb` | 1,024 | 10,240 | Gem files, uploads and storage values together, in MiB, where the workspace has owner storage limits on. The published Version's value counts. A write past it is refused at once. |
+| `storageMb` | 1,024 | 10,240 | Gem files, uploads and storage values together, in MiB. The published Version's value counts. A write past it is refused at once. |
 
 ## Hard-cut rules
 

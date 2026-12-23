@@ -69,8 +69,8 @@ await uru.tables.write({
   names it is GS-W8, a warning. The `set_row_rule` change checks the same
   thing when it adds an `all_rows` rule to a Gem that is already Published to
   people outside the workspace: the `workspace_tables` change answer carries
-  the GS-C7 words in `warning`, and the change is refused while the GS-C7
-  switch is on.
+  the GS-C7 words in `warning`, and the change goes ahead. GS-C7 only warns;
+  it does not stop Publish.
 - Viewer roles do not grant table calls. Only full access (owner, editor, or a
   viewer of a Gem with no roles) or a call as the Gem passes; others get
   `role_refused`. Where `gem_tables_outside_viewers` is on, a viewer with a
@@ -209,9 +209,13 @@ await uru.tables.write({
   `workspace_table_lock_timeout` (409: try again). A lock needs a row rule
   that lets the Gem change the rows. A read step answers `{ op: 'read',
   count, rows }`; a retry with the same `batchKey` returns the first answer
-  and reads nothing again. Arithmetic gives a decimal as text (`"4"`). A
-  value a read step did not return fails with
-  `workspace_table_batch_ref_missing`.
+  and reads nothing again. A batch that only reads and asserts keeps no
+  answer, so a retry reads again. One batch has at most 10 read steps, and
+  they answer at most 64 KB together (`workspace_table_too_many_read_rows`):
+  name only the `columns` you need. No step starts more than 10 s after the
+  first: the batch then fails with `workspace_table_timeout` (504) and saves
+  nothing. Arithmetic gives a decimal as text (`"4"`). A value a read step
+  did not return fails with `workspace_table_batch_ref_missing`.
 - Rows can hold the Uru user ids of their writers (`created_by`). Keep them
   out of what visitors see. Uru sets `created_by`, `created_at` and
   `row_version` on each write, and an update cannot change `id`; a write that
@@ -333,11 +337,14 @@ list the tables again (`workspace_tables_query` `op: list`).
     take. The formula's type must match the field's
     (`workspace_table_formula_type`). A table that holds a Dataset copy
     takes none of these three steps.
+  - One backfill job of a workspace runs at a time. A later job waits and
+    shows `running` with no rows done yet.
   - Read the backfill jobs with `workspace_tables_query` op `backfills`,
     `GET /api/platform/workspace-tables/backfills` or `uru tables
     backfills`: the newest 20, each with `state` (`running`, `stopped`,
     `done` or `failed`), `rowsTotal`, `rowsDone` and `rowsFilled`. A job
-    whose process stopped shows `stopped`: apply the same backfill again,
+    whose process stopped, or that found the workspace busy for about 30
+    seconds or the switch off, shows `stopped`: apply the same backfill again,
     and the job continues after its last saved page. A backfill of the same
     field with another formula waits until the running job ends
     (`workspace_table_backfill_running`).
@@ -466,8 +473,9 @@ rules decide what it sees.
   changes of about 2 seconds together, so a busy table sends at most one
   notice per viewer in that time. When a table changes too fast to check row
   by row, a viewer whose rule shows all rows gets a notice with no `rows`
-  (`rows: null`: read the whole table again), and any other viewer's stream
-  ends and the browser reconnects and reads again. Notices, keepalives and
+  (`rows: null`: read the whole table again). Any other viewer gets no
+  notice for that burst; every stream sends `refresh_all` at its 5-minute
+  end, and the page then reads the rows again. Notices, keepalives and
   the stream's end come only on a fixed schedule from the stream's open, so
   the rhythm of the frames does not follow changes to rows the viewer cannot
   see. A stream always starts at the live end and sends no `id:`; after a
@@ -509,36 +517,66 @@ const { rows } = await window.uru.tables.read({
   `batch`). Preview test data and table aliases work as in server code.
 - A `batch` from the page cannot start a job: it is refused with
   `workspace_table_bad_steps`.
-- Limits: 120 calls a minute for one viewer and 1200 a minute for one Gem
-  (429 `workspace_tables_rate_limited`), and a body of at most 256 KiB.
+- `history` from the page is for members of the Gem's workspace with full
+  access to the Gem only: an entry holds old values and who made the change. Any other viewer gets 403
+  `role_refused`. Read it in Gem server code and send only what the viewer may
+  see.
+- A write that repeats a value of a unique column gets 409
+  `workspace_table_duplicate`, also when the viewer cannot see the other row.
+  Do not make a column unique when its values are private.
+- Limits: 120 calls a minute for one viewer, and for one Gem 1200 a minute for
+  the members of its workspace and 1200 for all other viewers. All outside
+  viewers of a workspace make at most 15 calls a second (429
+  `workspace_tables_rate_limited`), and a body of at most 256 KiB.
 - Release switch `gem_tables_browser`, off by default. When it is off, every
   call is refused with 404 `gem_tables_browser_off`. A viewer who is not a
-  member of the Gem's workspace also needs `gem_tables_outside_viewers`;
-  while it is off, that viewer gets 403 `role_refused`.
+  member of the Gem's workspace, or whose app role limits them, also needs
+  `gem_tables_outside_viewers`; while it is off, that viewer gets 403
+  `role_refused`.
 
 Follow one table from the page with `window.uru.tables.live`. Each notice
 names only the changed rows this viewer sees now or saw just before the
 change; it never carries a value. Read the rows again after a notice.
 
 ```js
-let last = null;
+let stream = null;
+let stopped = false;
+let wait = 1000;
+const again = (ms) => {
+  if (!stopped) setTimeout(follow, ms + Math.random() * 1000);
+};
 const follow = () => {
-  const stream = window.uru.tables.live({ table: 'orders', lastEventId: last }, {
+  if (stopped) return;
+  stream = window.uru.tables.live({ table: 'orders' }, {
     onEvent: (event) => {
-      if (event.id) last = event.id;
-      if (event.type === 'change' || event.type === 'refresh_all') reload();
+      if (event.type === 'ready') wait = 1000;
+      if (['ready', 'change', 'refresh_all'].includes(event.type)) reload();
     },
   });
-  stream.then(follow, () => setTimeout(follow, 5000));
-  return stream;
+  stream.then(
+    () => again(1000),
+    (error) => {
+      if (error.code === 'access_revoked') return;
+      wait = Math.min(wait * 2, 60000);
+      again(wait);
+    }
+  );
 };
-const stream = follow();
-// stream.cancel() stops it.
+follow();
+// To stop: stopped = true; stream.cancel();
 ```
 
-- The call ends when Uru closes the stream (after about 5 minutes, or with
-  `access_revoked` when the viewer lost access). Open it again with the last
-  event id, as above; do not reopen after `access_revoked`.
+- The call ends when Uru closes the stream after about 5 minutes. Wait a
+  moment, open it again and read the rows again, as above. When the viewer
+  lost access, the call fails with the code `access_revoked`: do not open it
+  again.
+- When too many rows change at once for a check, or a check fails, a viewer who sees only some
+  rows gets no notice of them. The stream sends `refresh_all` before it ends,
+  so the page reads the rows again then.
+- Limits: 30 opens a minute for one viewer and 40 open streams for one viewer.
+  Visitors with no sign-in share the 40 streams of their network address, and
+  the viewers from outside the workspace share 200 streams for one Gem. Past a
+  limit the call fails with 429: wait longer before each new try, as above.
 - The table needs a row rule for this Gem. The page stream needs the release
   switches `dataset_live_updates` and `gem_table_live_rows` as well as
   `gem_tables_browser`; while one is off, the call fails with 404
@@ -694,9 +732,11 @@ names), and each step names a table that `tables` declares:
 - A step changes only a table that a Release of this Gem made. The table
   change log records the Gem of each table that a Release makes, and a
   rename keeps it. A step on another table stops the publish with
-  `declared_tables_step_table_not_own`, and a step on a table that another
-  Gem's Published Version or newest ready Release declares stops it with
-  `declared_tables_step_table_shared`. Change a table that a person, an
+  `declared_tables_step_table_not_own`. A step on a table that another Gem's
+  Published Version or newest ready Release declares stops it with
+  `declared_tables_step_table_shared`. A rename or a removed field also stops
+  when such a Version links a relation field to the table, or when another
+  Gem has a row rule on it. Change a table that a person, an
   Agent, a workflow or another Gem made, or one made before December 2026,
   on the table screen.
 - A preview does not run the steps: its test tables show a renamed field
@@ -726,21 +766,27 @@ with the live row rules and no rows. A newer preview adds its new tables to
 them. A Release of the Gem drops them, and so do 14 days without a preview
 call. Test rows are never copied back to live.
 
-A Dataset bound to the Gem is not a test table: a preview reads its live
-rows. With the release switch `gem_preview_dataset_isolation` on, a preview
-cannot change it: a Dataset write from a preview answers 409
-`preview_dataset_write_refused`. To test Dataset writes in previews, give
-the bound Dataset a test Dataset:
+A preview never reads or writes a live bound Dataset either. When Uru makes
+a preview, it makes the preview's own copy of each Dataset the Gem binds
+(and each result Dataset of a job), with no step for you or the person:
 
-1. Make a new Dataset with the same fields (and a few made-up rows).
-2. Call `gems.preview_dataset_set` with `dataset_id` (the id in uru.json
-   `bindings.datasets`) and `preview_dataset` (the test Dataset).
-3. Make a new preview. The preview then reads and writes the test Dataset
-   under the same id; the Gem code does not change. A Release always uses
-   the live Dataset.
+- The copy has the same fields (a relation field is left out) and up to
+  1,000 of the newest live rows, at most 50 MB, that the person who makes
+  the preview can read. A person who cannot read the live Dataset gets an
+  empty copy.
+- The Gem code does not change: it names the live Dataset id or name, and
+  the preview reads and writes the copy. A job on a preview writes its
+  result rows to the copy. Row rules of the live Dataset apply to the copy.
+- All previews of a Gem share one copy of each Dataset, so test rows stay
+  from one preview to the next. A preview by a person who cannot read the
+  live Dataset replaces a copy that another person made with a new empty
+  copy. A Release drops the copies, and so do 14 days without a preview
+  read or write. A Release always uses the live Dataset.
+- The copy does not show in the Library, search or pickers.
 
-`gems.preview_datasets` lists them; `preview_dataset: null` clears one. The
-test Dataset must not be a Dataset the Gem binds as live data.
+A preview is not a sandbox for the world outside Uru: emails, messages and
+connector calls from a preview still go out for real. Test those with test
+recipients and test accounts.
 
 You do the test data for the person, with the same tables tools. Each call
 needs the person's edit right on the Gem, and each write asks first like any

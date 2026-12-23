@@ -13,7 +13,10 @@
 
 Read runs with `automation_query`:
 
-- `op: runs_list` lists the runs of one workflow.
+- `op: runs_list` lists runs of Workflows you can open in this workspace, newest first.
+  Use `limit: 1` for the latest run. Each row names the Workflow and gives its ID.
+  Send `automation_id`, `item_id` or `path` for one Workflow.
+  Pass `nextCursor` as `cursor` to get the next page.
 - `op: run_get` reads one run and the state of each step.
 - `op: run_debug` reads one run, each step and the recent log lines. Start
   here for a failed run.
@@ -30,6 +33,12 @@ start the next run. The workflow page shows "Loop stopped". Change the data or
 the trigger, or raise the Loop stop limit in the workflow's Settings. The next
 run that starts clears it.
 
+Loop stop takes 1 to 25 runs in a row (`chain_depth`), or No limit
+(`chain_depth: 0`) when a person wants the workflow to start itself on
+purpose. With No limit the workflow can run forever and spend credits until
+someone stops it, so set it only when the person asks for it. `null` gives
+back the default 10.
+
 ## Why a step fails
 
 | What you see | What it means |
@@ -41,7 +50,7 @@ run that starts clears it.
 | A tool warning with reason `tool_error` or `unknown_outcome` | The tool failed, or its result is not known. Check the result before you try again. |
 | `automation_node_output_invalid` | The step's answer did not fill its output fields: a field is missing or has the wrong type or value. Make the step's instructions or its output field descriptions clearer. After 3 runs in a row fail this way, Uru pauses the workflow; turn it on again after the fix. |
 | `step_skill_unavailable` | The person the workflow runs as cannot use a skill that the step names. Share the skill with them, or remove it from the step. |
-| The step reads **This step ran without some of its items** | The step's saved files, Gems and Datasets are suggestions, not limits. The person the workflow runs as could not open one, or it is not a Library item, so the step ran without it. The note names the item by its type and place, not by its name. Share the item with that person, or pick it again in the step. |
+| The step reads **This step ran without some of its items** | The step's saved files, Gems and Datasets are suggestions, not limits. The person the workflow runs as could not open one, or it is not a Library item, so the step ran without it. The note names the item by its type and place, not by its name. Share the item with that person, or pick it again in the step. The note also names a tool that the step names but that only another account has than the one the step uses for that app. The step never uses that other account. Pick the other account in the step, or pick the tool of the account it uses. |
 | `automation_connection_rebind_required` | The workflow has a new owner. The new owner must pick their own connection in the builder. |
 
 ## Fix a failed step

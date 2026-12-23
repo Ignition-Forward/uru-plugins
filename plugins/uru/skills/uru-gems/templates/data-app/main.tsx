@@ -78,24 +78,24 @@ function App() {
 
     return (
         <main className="min-h-screen bg-zinc-50 text-zinc-900">
-            <header className="text-white" style={brand}>
+            <header data-uru-part="app_name" className="text-white" style={brand}>
                 <div className="mx-auto max-w-5xl px-6 py-8">
                     <h1 className="text-3xl font-semibold">{app.app_name}</h1>
                     <p className="mt-2 text-white/80">{app.intro}</p>
                 </div>
             </header>
 
-            <section className="mx-auto grid max-w-5xl gap-4 px-6 py-6 sm:grid-cols-3">
+            <section data-uru-part="totals" className="mx-auto grid max-w-5xl gap-4 px-6 py-6 sm:grid-cols-3">
                 <Stat label="Items" value={String(dataset.total)} />
                 <Stat label={`Done${shown}`} value={String(done)} />
                 <Stat label={`Total amount${shown}`} value={total.toLocaleString()} />
             </section>
 
-            <section className="mx-auto max-w-5xl px-6">
+            <section data-uru-part="add_item" className="mx-auto max-w-5xl px-6">
                 <AddRow brand={brand} save={dataset.upsert} />
             </section>
 
-            <section className="mx-auto max-w-5xl px-6 py-6">
+            <section data-uru-part="items" className="mx-auto max-w-5xl px-6 py-6">
                 {dataset.loading ? (
                     <p className="text-sm text-zinc-500">Loading…</p>
                 ) : dataset.error ? (

@@ -1,5 +1,17 @@
 # Workspace setup and hand-over
 
+## A separate Organization for a client
+
+Check whether the client needs a separate Organization. Both `setup_link`
+and `client_setup_link` create workspaces under the current Organization’s
+rules when a person confirms the link.
+
+To create a separate Organization, a person without a team Organization
+can select **New workspace** in the workspace menu. If Uru offers
+**Make a team**, follow the steps there. If the option is unavailable,
+ask Uru staff for help. Do not invite the client into the current
+Organization as a workaround.
+
 ## Hand-over and workspace setup
 
 When a person leaves or changes role, a workspace Owner or Admin hands their

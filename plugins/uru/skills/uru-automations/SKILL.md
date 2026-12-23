@@ -29,7 +29,6 @@ person.
 | Workflow | `automation`: tool names (`automation_query`, `automation_author`), ids (`automation_id`) and a graph of `nodes` and `edges` |
 | Trigger | `trigger` node; each trigger is a slot in `data.triggers` |
 | Agent step | `agent` node |
-| AI step | `ai_step` node |
 | Human Approval (Approval on the run page) | `human_approval` node |
 | Decision | `decision` node |
 | Condition, Loop, Parallel, Merge | `conditional`, `loop`, `parallel`, `merge` nodes |
@@ -124,13 +123,6 @@ trigger.
   files. Every Agent step needs a task or a skill: a run that a trigger
   starts carries no message. An Agent is optional; with no Agent the step
   runs as the workspace's default assistant. A step has one Agent at most.
-- **AI step**: one AI turn with no Agent, no tools, no skills and no files.
-  It reads its instructions, which can name earlier steps' values, and
-  returns the output fields you list (at least one). Use it to sort, sum up
-  or pull fields out of text. Use an Agent step when the work needs a tool
-  or a connection. The AI step is behind a release switch: while it is off,
-  a save that adds one is refused with `automation_ai_step_off`, and a
-  saved one does not run. Use an Agent step instead.
 - **Human Approval**: the run stops until a person answers. See
   [Approvals](#approvals).
 - **Decision**: picks one branch. Prefer field comparisons; use an AI choice
@@ -174,14 +166,30 @@ rule: `{ "app": "gmail", "action": "gmail_send_email" }`, or `"action": "*"`
 for every action of the app, and `{ "app": "uru", "action": "*" }` for every
 Uru tool. Uru stores them as the same picks the builder stores.
 
-When the person the workflow runs as has two accounts of one app, such as two
-Gmail connections, the step tools list asks which one the step uses. Answer it
-with the `graph_patch` op `set_step_account`
+When another account of the person the workflow runs as would change what a
+step can use, such as two Gmail connections or one Gmail and one Google Super
+account, the step tools list asks which one the step uses. Each answer shows
+the accounts for each app and the number of tools the step then has. The tool
+count follows the answer. Answer it with the `graph_patch` op
+`set_step_account`
 `{ "node_id", "app": "gmail", "account": "Gmail - work" }`, with the account
-name the list shows, or `"account": null` to remove the answer. Then only that
-account's tools of the app reach the step. The answer is not a rule. Only that
+name the list shows, or `"account": null` to remove the answer. `app` is the
+app of the account, not of the question: to answer the Gmail question with a
+Google Super account, send
+`{ "node_id", "app": "googlesuper", "account": "Google Super - work" }`. Then
+only that account's tools of the app reach the step. The answer is not a rule. Only that
 person's own and adopted accounts can be named. An account that is gone gives
-the step no tools of that app, and the step tools list shows a problem.
+the step no tools of that app: the step still runs, and its panel shows a
+warning.
+
+A Google Super account (`"app": "googlesuper"`) that a step picks is also
+its account for Gmail, Google Calendar and Google Drive. The person's other
+accounts of those three apps then give the step no tools. To use one of them
+as well, name it too with its own `set_step_account`. When one of the two is
+gone, the step uses the other one for that app. When the Google Super account
+has no tools of one of those apps and no other account is named for it, the
+step gets none of that app, also not from a workspace connection. Google Docs,
+Google Sheets and other apps do not change.
 
 Only a person in Uru can loosen the tools or limits of a step that the
 workflow already has. A chat agent can set them only in the same patch that

@@ -121,10 +121,12 @@ A Gem that declares `storage` keeps JSON values with `uru.storage.get`, `put`,
 `{ shared: true }` for the one shared scope that every viewer reads and
 writes. Before a viewer's first shared write, Uru asks: "Your data will be
 visible to others using this Gem." A No saves nothing, so handle a refused
-write. One Gem holds at most 20 MB for all viewers together, a value at most
-256 KiB, and a key 1 to 1000 UTF-8 bytes. The store is the same for preview
+write. A value is at most 256 KiB, and a key 1 to 1000 UTF-8 bytes. Values,
+uploads and output files share the Gem's one storage limit: 1 GB, or
+`limits.storageMb` in [`uru.json`](uru-json.md). The store is the same for preview
 and every release, and it stays the same when Uru moves the values into the
-workspace's own database. Unpublishing deletes all of it. Read
+workspace's own database. Unpublishing deletes the stored values only: uploads
+and output files stay, and they still count in the limit. Read
 [Executor operations](executor.md#store-named-json-values) for the
 full rules.
 
@@ -160,8 +162,11 @@ sent again up to three times, and a retry of the same file with the same
 `idempotencyKey` reuses the open grant. Pass
 `onProgress: ({ sentBytes, totalBytes }) => ...` to show progress.
 
-The limits are 100 MiB for one file, 1 GiB stored per Gem environment, and ten
-open grants at a time. A grant works once. Uru derives the object key and the
+The limits are 100 MiB for one file and ten open grants at a time. The bytes
+count in the Gem's one storage limit: 1 GB, or `limits.storageMb`, shared by
+uploads, output files and stored values in every environment. A grant works once.
+A 503 `gem_file_check_unavailable` from `complete` means the check is busy or
+does not answer: call `complete` again. Uru derives the object key and the
 link lifetime; the Gem names only a filename, a media type, and a size.
 
 Uploads and `uru.storage` share one switch. Turning `storage` off with

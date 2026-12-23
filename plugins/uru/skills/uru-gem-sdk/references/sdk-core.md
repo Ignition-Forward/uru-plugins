@@ -103,6 +103,29 @@ Every response carries a `state`: `queued`, `running`, `cached`, `stale`,
 `refreshing`, `rate_limited`, `budget_blocked`, `service_unavailable`,
 `canceled` and more. Show it to the person.
 
+## Read fresh data after a tool write
+
+A successful write does not clear earlier tool reads. A Gem can still show
+the old data. In a browser Gem with tool access, call
+`window.uru.tools.refresh` once after the write succeeds. Use the same
+role, operation and parameters as the **read**. Use the role the Gem
+declares for the tool.
+
+This example reads order 42 after an update. The Gem declares the
+`orders` role and the `get_order` operation.
+
+```js
+const reply = await window.uru.tools.refresh({
+  role: 'orders',
+  operation: 'get_order',
+  parameters: { id: 42 },
+});
+```
+
+If the refresh fails, Uru can return the earlier result. Tell the
+viewer when the data is out of date.
+Retry only the read. Do not repeat the write.
+
 ## Viewer and sign-in
 
 - `uru.viewer.get()` returns `{ kind, id, person, audience, details, gemRole }`.

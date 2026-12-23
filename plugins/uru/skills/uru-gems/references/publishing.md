@@ -117,6 +117,28 @@ Publish is the one action that moves the Shares that follow a Gem. Call
   pin one Share with `share_update`.
 - Pinned Shares and jobs stay on their targets. Jobs that follow the Gem move
   by default. Send `move_jobs: false` to keep them on their current Release.
+- `email_followers: true` (CLI `--email-followers`) emails the people who
+  follow the Gem when their links move, at most once a day per person. It is
+  off by default. Set it only when the person asks to email or tell them; do
+  not turn it on yourself. A Roll back, a Git publish and a Uru update never
+  email. To see how many people it can reach, read `gem_query`
+  `op="version_get"` with `publish_review: true` (CLI
+  `uru gems versions show <gem> <version> --review`):
+  `version.publish_review.follower_email`.
+- `what_changed` (CLI `--what-changed`, repeated) saves up to 5 short
+  plain-text lines, `{ text, page?, part? }`, when this Publish makes the
+  Version live. This is viewer text: people who open the Gem and people who
+  get the email read it. Say what is new for them. Write no private words, no
+  notes for editors and no names of tables, files or secrets.
+  Set `page` only for a hosted Gem whose server answers that path, for
+  example `/report`: the update note then offers Go to page, which opens the
+  Gem there. Uru opens only a `page` that an approved line names.
+  When you publish, read the draft with `gem_query` `op="what_changed_get"`
+  and send its `draft` lines as `what_changed` and its `draft_revision` as
+  `what_changed_draft_revision`. The person approves the lines in the approval
+  card. Publish then clears the draft, but keeps one that is newer
+  ([draft the lines](build-and-revise.md#draft-the-what-changed-lines)). A
+  Git-backed Gem that publishes on its own has no lines.
 
 The result has these fields:
 
@@ -125,7 +147,9 @@ The result has these fields:
   If the answer includes a build poll, read that exact Version with `version_get`.
   Stop on failure or if a newer Version has replaced it.
   When ready, finish Publish with that `version_id`, the same options and the
-  original request key. Omit the files and source fields. The CLI does this
+  original request key. Omit the files, the source fields and `publish_review`.
+  The error `gem_publish_newer_live` means that someone published a newer
+  Version first: stop and tell the person. The CLI does this
   for a Publish of Current. A missing reply is not a request to publish again.
 - `published`: Uru accepted the move.
 - `live` confirms that the links that follow this Version have moved and
@@ -138,6 +162,9 @@ The result has these fields:
 - `shares_following`: the Shares that follow the Gem.
 - `shares_waiting`: the Shares that do not serve the Version yet.
 - `shares_changed` stays false when the call only checks an existing publish.
+- `follower_email`: `queued` (the email goes out after the links move), `off`
+  (nobody asked for it), or `not_available` (a Roll back, or the Version that
+  was already live). Tell the person which one.
 - `next`: the next step in plain words, or null when nothing remains.
 - `scan`: the result of the check before Publish (see
   [Check before Publish](#check-before-publish)). When `scan.blocked` is
@@ -220,10 +247,8 @@ nothing changes. A Share manager who is not a Gem Editor gets only the rule
 ids and counts there (`blocking_rule_ids`, `findings_hidden: true`); an Editor
 runs `uru gems scan` to see each finding. A repeat `version_publish` of the published Version reports
 its Share state and its check result in `scan`; nothing moves. When that check
-now blocks (a rule switch went on after the Publish), `next` says to fix each
-finding and publish the new Version, or to Roll back. When the rule switches
-cannot be read, each keeps its last read value, else it reads off and the
-result says `switches_known: false`. A result lists at most 20 findings for
+now blocks (a rule changed after the Publish), `next` says to fix each
+finding and publish the new Version, or to Roll back. A result lists at most 20 findings for
 each rule and file and 200 in all; `omitted_findings` counts the rest, and
 `counts` and `hasCritical` cover every finding. To run the check alone, with no Publish, call
 `gem_control_plane` `op=security_scan` with `version_id` (CLI:
@@ -235,11 +260,9 @@ A check that reads the Version's files counts against a limit for each person:
 30 a minute for `security_scan`, `version_publish` and Share or Link writes
 together. A check that reuses the known result of the same build does not
 count. Past the limit, the call fails with 429 `rate_limited` and
-`retry_after_seconds`: wait that long, then try again. A Share or Link write
-that changes who can open the Gem reads no file and does not count while no
-rule switch is on in the workspace. When the limit service is down, the check
-runs while no rule switch is on, and the call fails with 503
-`rate_limiter_unavailable` while a switch is on.
+`retry_after_seconds`: wait that long, then try again. When the limit service
+is down, a check that must read the files fails with 503
+`rate_limiter_unavailable`: try again later.
 
 For the software parts list (SBOM) of a Version, call `gem_query`
 `op=parts_list` (CLI: `uru gems parts [library/name.gem] [--version <id>]
@@ -257,23 +280,25 @@ A Gem with a GitHub source runs the same check before its new Version moves
 a Link (automatic publishing, an approval, or a retry). When the check blocks,
 no Link moves and the import shows the error `gem_scan_blocked` with the rule
 ids, on the Source tab and in the GitHub check. Run `uru gems scan` on that
-Version to see each finding, fix them, then retry the commit.
+Version to see each finding. Fix it, or mark it Not a secret, then retry the
+commit.
 
 The answer's `scan` object has `blocked`, `hasCritical`, `counts`
 (`critical`, `warning`, `info`), `rulesVersion` and `findings`. Each finding
-has `ruleId`, `severity`, `path`, `line`, `reason`, `nextStep` and
-`blocks`. A message names the file, line or setting. It never shows key text
+has `ruleId`, `severity`, `path`, `line`, `reason`, `nextStep`, `blocks`,
+`findingKey` (GS-C1 and GS-C2 only, else null) and `notASecret`. A message names the file, line or setting. It never shows key text
 or private data. In the `details.scan` of a `gem_scan_blocked` refusal the
-same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`).
+same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`,
+`finding_key`, `not_a_secret`).
 
 | Rule | Finds | Severity |
 |---|---|---|
-| GS-C1 | Key text in a Gem file (a private key, a cloud access key, a model provider key, a service credential). Known example values and placeholders are skipped | Critical |
-| GS-C2 | A server secret read in a browser file (`secrets.get`, or an env read of a declared or secret-like name) | Critical |
-| GS-C3 | An open link (`anyone`) with a page action whose bound tool changes data, or whose tool has no marks that say it only reads | Critical |
-| GS-C4 | `uru.json` sets an internal runtime field | Critical |
-| GS-C5 | The check cannot finish: missing bytes, a text file that is not UTF-8 or is over 2 MB, incomplete input, or the 30 second limit. It stops Publish while its own switch or any other critical rule's switch is on | Critical |
-| GS-C7 | People outside the workspace can open a Gem that declares `workspaceTables` (an open link, another workspace or the organization, or a named person who is not a member), and an `all_rows` row rule names the Gem on a table. Server code that calls as the Gem can show those rows to them | Critical |
+| GS-C1 | Key text in a Gem file (a private key, a cloud access key, a model provider key, a service credential). Known example values and placeholders are skipped. It stops Publish until it is fixed or marked Not a secret | Critical |
+| GS-C2 | A server secret read in a browser file (`secrets.get`, or an env read of a declared or secret-like name). It stops Publish until it is fixed or marked Not a secret | Critical |
+| GS-C3 | An open link (`anyone`) with a page action whose bound tool changes data, or whose tool has no marks that say it only reads. It warns; Publish goes ahead | Critical |
+| GS-C4 | `uru.json` sets an internal runtime field. The build also refuses such a field. It warns | Critical |
+| GS-C5 | The check cannot finish: missing bytes, a text file that is not UTF-8 or is over 2 MB, incomplete input, or the 30 second limit. Some problems may not show. It warns; Publish goes ahead | Critical |
+| GS-C7 | People outside the workspace can open a Gem that declares `workspaceTables` (an open link, another workspace or the organization, or a named person who is not a member), and an `all_rows` row rule names the Gem on a table. Server code that calls as the Gem can show those rows to them. It warns, also on the `set_row_rule` change | Critical |
 | GS-W1 | An open link with AI on the page | Warning |
 | GS-W2 | An open link with a page action on a personal account whose tool is marked read-only | Warning |
 | GS-W3 | An open link with `dataset_mutation_allowed: true` | Warning |
@@ -288,6 +313,7 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`).
 | GS-W11 | A server function with `mcp: true` that is not `readsOnly`: an Agent can call it, and it can change data. It never stops Publish | Warning |
 | GS-W12 | An open link (`anyone`) and server functions that are not `readsOnly`: anyone with the link can call them. The function code decides what each caller may do. It never stops Publish | Warning |
 | GS-W13 | The Version has `tableSteps`: the finding lists each table and field that its Release renames, retires or fills, so the person who publishes sees them. It never stops Publish | Warning |
+| GS-W14 | No viewer role can use a linked Dataset directly. Give access only to roles that need it. Keep data for jobs private. This warning does not stop Publish. | Warning |
 | GS-I2 | A Published viewer role that this Version widens (new queries, actions, jobs, Datasets, storage or bound tools) | Info |
 | GS-I3 | A Published viewer role that this Version narrows, and each role of a Gem that had no roles (everyone had full access) | Info |
 | GS-I4 | A Link pinned to an older Version still has a viewer role this Version removes | Info |
@@ -303,21 +329,49 @@ Server files are job handler modules that `uru.json` declares, and files under
 `*.server.*`, `server.*`, `worker.*` and `middleware.*` files. Other code files
 are browser files.
 
-A finding with `blocks: true` stops Publish. Only a critical finding can
-block, and only when its rule is on. Each critical rule has its own start
-switch, and each starts off: the check runs and records its findings, but no
-finding stops Publish until the owner turns that rule on. Warnings and Info
-never block. Nothing overrides a blocking finding: fix it and publish again.
-Tell the user each finding's `reason` and `nextStep`.
+A finding with `blocks: true` stops Publish. Only GS-C1 and GS-C2 block. Every
+other critical finding (GS-C3, GS-C4, GS-C5, GS-C7), and every Warning and
+Info, only warns: the Publish dialog shows it with "Publish anyway", which
+publishes the same Version. Tell the user each finding's `reason` and
+`nextStep`, and publish only when the user accepts the critical warnings.
 
-When the `gem_scan_schedule` switch is on, Uru also runs the check once a day
-on the Published Version of each live Gem. It writes no check row and never
-blocks or changes the live Gem. When it finds a problem that the last daily
-run or the Publish check did not see, the owner and editors get one Activity
-notice from the Gem, titled `Daily check: ...`. When a user asks about that
-notice, run `uru gems scan` (`op=security_scan`) on the published Version,
-give each finding's `reason` and `nextStep`, fix them, and publish a new
-Version. `gems.notices_set` turns the notice off for one person.
+When a GS-C1 or GS-C2 finding is a false alarm (the text is an example, a
+public key, or a name only), a Gem Editor can mark it Not a secret: call
+`gem_control_plane` `op=scan_finding_mark` with its `finding_key` and
+`not_a_secret: true` (CLI: `uru gems not-secret <finding-key>
+[library/name.gem]`; operation id `gems.scan_finding_mark`; the Publish
+dialog has a "Not a secret" button). A marked finding shows
+`notASecret: true` and no longer stops Publish of that Gem. The mark follows
+the line text: a changed line is a new finding. `not_a_secret: false` (CLI
+`--undo`) takes the mark away. Mark a finding only when the user says it is
+not a secret. A real key that was seen must be moved to Settings, Secrets
+and made again at its provider.
+
+Before a Link serves a new Release, Uru also opens its page once
+(the page-load check). A page that gives no answer, a server error (5xx) or
+no answer in time stops Publish with `gem_page_load_failed` (422), and the
+live Version keeps serving. A blank page, a script error while the page loads,
+or an answer that is not a web page only warns, and Publish goes ahead. When
+Uru cannot run the check, Publish goes ahead too.
+
+A new Version of a server-web Gem has no address of its own until a Share
+serves it. Uru then opens its page in the background after Publish, when the
+address answers. That check never undoes the Publish: a page that does not
+load is a warning too.
+
+`page_load_warning` in the `version_get` answer (CLI:
+`uru gems versions show <gem> <version>`) says what Uru saw: `reason`
+(`blank_page`, `script_error`, `document_status` or `not_checked`; after the
+background check also `no_answer`, `server_error` or `timeout`) and `message`.
+`null` means no warning: the last check was clean, the background check has not
+ended yet, or no check result is kept for this Version. It does not prove that
+the page loaded. A Redeploy of the same Version runs no check and keeps the
+last warning.
+
+Shares move after the `version_publish` answer, so read the Version again to
+see the warning. When it is not `null`, tell the user what Uru saw and that the
+Version is live, then open the Gem and check the page. The Versions page of the
+Gem shows the same line.
 
 ## Publish Checks
 
@@ -376,7 +430,8 @@ Resume step. In `versions_list`, the published Version carries
 back: the Version people saw before. Each Version carries
 `lastPublishedAt`, the newest time a person published it, or `null`, and
 `link_names` (the active Links on it) with `pinned_link_names` (the ones a
-person pinned there). A Link on the published Version that is not pinned
+person pinned there). Only a caller who can change the Gem's sharing gets the
+two name lists; every Editor gets `link_count`. A Link on the published Version that is not pinned
 follows Publish. To move one Share only, use `share_update` with
 `version: {"mode": "pinned", "version_id": "<id>", "rollback": true}`, which
 pins it.
@@ -486,25 +541,31 @@ editor of the Gem runs it, and only where the workspace switch
    time you can pick and the database `now`. For each table it returns
    `state` (`restore`, `unchanged`, `not_found`, `no_history` or
    `dataset_copy`), the rows that come back (`inserted`), change back
-   (`changed`) and go away (`deleted`), `links_added`, `links_removed`, and
+   (`changed`) and go away (`deleted`), `links_added`, `links_removed`,
+   `skipped` (rows that stay: they name, now or at that time, a person who is
+   not a member or a file you cannot open, or they are new rows that a row
+   outside the restore or a row that stays links to), and
    `other_gems`: the other Gems that use the table and see the restore too.
    A table that holds a Dataset stays as it is: use the data restore for it.
-   `mode` is `one_transaction` (up to 5,000 changed rows: all tables go back
-   or none), `pages` (up to 50,000: table by table, in pages) or `too_large`.
+   `mode` is `one_transaction` (up to 50,000 changed rows: all tables go back
+   in one step, or none does) or `too_large`.
 2. Show the person the plan, the other Gems first. Restore only after they
    say yes to it.
 3. Call `gem_control_plane op="table_restore"` with the same `at`, the
    `plan_token` and an `idempotency_key`. It refuses with
    `gem_table_restore_plan_stale` when a table changed after the plan: make
-   a new plan and show it again. A retry with the same key gives the first
-   result (`replayed: true`).
+   a new plan and show it again. A retry with the same key, time and token
+   gives the first result (`replayed: true`); the same key with another time
+   or token is refused (`gem_table_restore_key_reused`, 409).
 
-The result gives each table's `result` (`restored`, `unchanged`, `skipped`,
-`partial`, `not_started`, `failed`) with its counts, `complete`, and
-`undo_point`. Every row that goes back writes row history. To undo the restore,
-plan and restore again with `at` set to `undo_point`: that puts back the state
-just before the restore. After a `partial` result, the same undo takes back
-the pages that went in.
+The result gives each table's `result` (`restored`, `unchanged`, `skipped` or
+`partial`) with its counts, `complete`, and `undo_point`. A table is `partial`
+and `complete` is false when rows stayed (`skipped`) or when a link did not
+come back because its other row is gone: tell the person how many. Every row
+that goes back writes row history. To undo the restore, plan and restore again
+with `at` set to `undo_point`: that puts back the state just before the
+restore. The undo also takes back every change that anyone made to these
+tables after the restore: say so before you run it.
 
 ## Remove private text from a Gem's history
 

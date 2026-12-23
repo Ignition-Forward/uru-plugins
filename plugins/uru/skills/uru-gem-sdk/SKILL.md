@@ -101,6 +101,10 @@ Uru in memory and refuses what each `uru.json` role may not do. Read
 - Show the call states the SDK gives (`queued`, `rate_limited`,
   `budget_blocked`, ...). Do not hide them behind a spinner.
 - Do not publish a Version that failed to build or that you did not check.
+- Mark the main regions of a page with `<UruPart id="orders">` (or
+  `data-uru-part="orders"`) under `UruProvider`. Put `part` on a What changed
+  line only for a mark that the page has; the share page then offers "Show
+  me". Read "Page parts" in the package `README.md`.
 
 ## Stop rules
 

@@ -257,9 +257,20 @@ Where a picture goes depends on the framework:
   `thread_file_ids` and `target_dir="public"`. The server copies it with the user's access and the
   normal checks, refuses an existing path unless `replace=true`, and returns
   warnings: tell the user each one.
-- One Uru `execute` program holds at most 65,536 characters, so keep the bytes
-  under 48 KiB as base64 in one program. For a bigger local file, use
-  `uru push`, or `op="fs_upload"` parts and then one `op="fs_sync"`.
+- For larger files use `uru push` in a shell. With only `execute`, send one
+  part per program. A program holds 65,536 characters.
+  1. Start `fs_upload` with `upload_phase: "begin"`, `part_bytes: 36864`, the
+     Gem path, a new UUID as `upload_id`, the current `base_source_revision_id`
+     and `files: [{path, sha256, bytes}]`. Use each complete file's hash and size.
+  2. Use `upload_phase: "part"`, the same Gem path and `upload_id`, the file's
+     `sha256`, byte `offset` and `content_base64`. Start at zero. Send 36,864
+     bytes (49,152 Base64 characters) per part, then the remaining bytes.
+     Set `part_bytes` only at the start.
+  3. If a reply is lost, repeat the same part at the same offset. To resume,
+     repeat the original begin call. Use the returned offset for each hash
+     if available. Otherwise repeat the same parts from zero.
+  4. Within 15 minutes, call `fs_sync` with the original Gem path, `upload_id`,
+     `base_source_revision_id` and `files`. Include any `uru.json` edit inline.
 
 Count the cost before you write:
 
@@ -282,8 +293,15 @@ slash in the source: a relative `./logo.png` breaks under a share link.
 <img src="/logo.png" alt="Logo" width={96} />
 ```
 
-A `single_file_html` or `static_site` Gem serves every file next to its page at
-the file's own path, so `logo.png` written beside the page is `/logo.png`.
+For an HTML Gem with separate JavaScript or CSS files, choose
+`"framework": "static_site"` in `uru.json`. Keep the HTML `entry` and the
+other settings. Put the local files beside the entry page. For example,
+load `app.js` with `<script src="/app.js" defer></script>`. Send the HTML,
+scripts, styles and `uru.json` together in one `fs_batch_write`. Use
+`base_source_revision_id` from your last read or write.
+
+A `single_file_html` or `static_site` Gem serves a picture beside the page
+at its own path. For example, load `logo.png` with `/logo.png`.
 
 A file outside the served directory is source, not a served file, so the page
 cannot load it. The build takes the content type from the file name, so keep
@@ -364,13 +382,15 @@ the Version.
 
 ## SDK and named storage
 
-The hosted starter pins `@uru-intelligence/app` 3.0.1. Version 2.3.0 adds
+The hosted starter pins `@uru-intelligence/app` 3.1.0. Version 2.3.0 adds
 `app.storage` and `createUruServerContext(env).storage`. Version 2.4.0 adds
 the shared scope and 1000-byte keys. Version 3.0.0 adds
 `@uru-intelligence/app/testing`. Version 3.0.1 makes `uru(...)` from
-`@uru-intelligence/app/ai` answer on a Gem page. Read
+`@uru-intelligence/app/ai` answer on a Gem page. Version 3.1.0 adds page
+parts: `UruPart`, the parts that `UruProvider` reports, and
+`startUruParts(deploymentId)` from `@uru-intelligence/app/parts`. Read
 [Executor operations](executor.md#store-named-json-values) for the storage
-calls, the personal and shared scopes, the 20 MB per Gem limit, and
+calls, the personal and shared scopes, the storage limit of the Gem, and
 uncertain-write handling.
 
 An existing Gem keeps its pinned version until you change it. Read the pin

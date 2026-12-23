@@ -27,10 +27,7 @@ order:
 2. Runs and logs: `runs_list`, `run_get`, and `uru gems logs` with
    `--request-id` or `--run` for one failure. See
    [explain a failure](#explain-a-failure).
-3. The daily check: an Activity notice titled `Daily check: ...` means the
-   daily check before Publish found a new problem in the Published Version.
-   See [check before Publish](publishing.md#check-before-publish).
-4. The platform: when many Gems fail at once, read the public status page
+3. The platform: when many Gems fail at once, read the public status page
    ([uptime target](#uptime-target)).
 
 Owners and editors get one Activity notice per Gem that needs a fix, at most
@@ -159,7 +156,7 @@ Keep the runtime IDs separate:
   | `fix_connection` | Reconnect the account or choose another one with `upsert_binding` ([accounts](accounts.md)). |
   | `fix_links` | `release_retry` on the published Release ([publishing](publishing.md#retry-or-redeploy-a-release)). Send it again for each Share in `redeploy.linksNotMoved`. |
   | `fix_source` | `release_retry` on that Version's Release, to build it clean again. |
-  | `fix_storage` | The Gem is over its storage quota (kind `storage`). Delete old visitor files or Gem files, or raise the quota (`limits.storageMb` in `uru.json`, then publish); lower the visitor limit with `visitor_file_settings_save`. Writes that add bytes stop after the grace days, or at once where owner storage limits are on. |
+  | `fix_storage` | The Gem is over its storage limit (kind `storage`). Delete old visitor files or files the Gem wrote (`gem_query` `output_files`, then `output_file_delete`), or raise the limit (`limits.storageMb` in `uru.json`, then publish); lower the visitor limit with `visitor_file_settings_save`. Writes that add bytes stop at once. |
 
   The owner and editors also get one Activity notice per Gem that needs a fix,
   at most once an hour; "Get notices from this Gem" turns it off for one
@@ -360,7 +357,7 @@ await uru.notify({ title: 'Weekly report is ready', key: `report:${weekId}` });
 - Email: a person who turns on "Gem notices" email in Settings, Notifications
   also gets each `uru.notify` notice by email, from Uru's own address (a Gem
   has no mail domain). Email is off until the person turns it on. Uru's own
-  notices (health, daily check, AI budget) do not go by email. At most 10
+  notices (health, AI budget) do not go by email. At most 10
   emails a day from one Gem to one person. The unsubscribe link in the email
   turns off all Gem notice emails.
 - Web push: a person who turns on push for a browser or for Uru on a phone

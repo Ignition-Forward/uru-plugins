@@ -22,7 +22,7 @@ target.
 
 | Item kind | Roles (`kind`) | Settings of a viewer or commenter share |
 | --- | --- | --- |
-| Gem | `editor`, `viewer` | `version`, `gate`, `notify_on_open`, `search_indexing_disabled` (on `share_update`) |
+| Gem | `editor`, `viewer` | `version`, `gate`, `notify_on_open`, `search_indexing_disabled` (on `share_create`, `share_items` or `share_update`) |
 | Bundle | `editor`, `viewer` | `gate`, `notify_on_open` |
 | Folder | `editor`, `commenter`, `viewer` | `gate`, `notify_on_open`, `download` |
 | File, Dataset | `editor`, `commenter`, `viewer` | `gate`, `notify_on_open`, `download` |
@@ -46,7 +46,7 @@ target.
 
 | Op | Registry id | What it does | Required |
 | --- | --- | --- | --- |
-| `item_shares` | `shares.list` | List who has access to one Library item of any kind, such as a file, folder, rubric or Gem: each person, their role and their link, the general access, and what you may do. | `item_id` or `path` |
+| `item_shares` | `shares.list` | List who has access to one Library item of any kind, such as a file, folder, rubric or Gem: each person, their role and their link, the general access, and what you may do. Only for people who can change its sharing. | `item_id` or `path` |
 | `share_get` | `shares.get` | Read one share with its people, each person's state and own link. | `share_id` |
 | `share_opens` | `shares.opens` | Read who opened a share, when and for how long. Only the person who added that person and the person who made the share see it. | `share_id` |
 | `share_people_search` | `shares.people_search` | Search the people of the item's workspace or organization, and your own contacts, to share an item with. | item, `q` |
@@ -59,9 +59,12 @@ target.
 | `link_open` | `shares.link_open` | Open a share link by its address or key under the link's own gate: its state, item kind and name, your role, the sharer's first name, and its content when it needs no code or passcode. A folder link lists its entries as they are now; item_id opens one entry that is not a folder or a Gem. A skill link lists its files; file reads one (text opens, other files give name and size only). A link that needs a code or passcode answers its gate only: open that one in a browser. | `link` |
 | `share_team_choices` | `shares.team_choices` | List the teams of a Gem's workspace you can share it with, with how many people each has. | item |
 | `gem_parts` | `shares.gem_parts` | List the parts of a Gem that people you made its Editors cannot open: its Datasets and the files and Datasets in its folder, each with its owner and whether you may share it, and the accounts the Gem runs. Changes nothing. | item, `emails` |
-| `gem_list` | `shares.gem_list` | Read a Gem's one share list: each row (a person, a contact, a workspace or the Organization) with its role, Version, end date and pause, the Gem's General access, and the requests that wait. | item |
+| `gem_list` | `shares.gem_list` | Read a Gem's one share list: each row (a person, a contact, a workspace or the Organization) with its role, Version, end date and pause, the Gem's General access with its settings for everyone (`read_receipts`, `allow_questions`, `viewers_can_copy`, `link_preview_enabled`), and the requests that wait. | item |
 | `gem_list_search` | `shares.gem_list_search` | Find people, contacts, companies, workspaces and the Organization to add to a Gem's share list. Changes nothing. | item, `q` |
 
+- Only the owner, and an Editor while "Editors can share" is on, read who has
+  an item: `item_shares`, `share_get`, `audience_people`, `gem_list` and
+  `list_permissions` refuse everyone else with 403.
 - `item_shares` answers `caller`: whether you may manage the shares, whether
   you see contact names and opens, your send allowance, and the item's
   "Editors can share" and copy settings. A general access level you may only
@@ -131,7 +134,7 @@ target.
 | `share_resend_email` | `shares.email_resend` | Send one named person their share email again. | `share_id`, `recipient_id`, `idempotency_key` |
 | `gem_role_set` | `shares.gem_role_set` | Set the Gem role of one person, General access level or email domain on a Gem Viewer share, only while it holds `expected_gem_role_key`. | `share_id`, `entry`, `gem_role_key`, `expected_gem_role_key` |
 | `gem_role_move` | `shares.gem_role_move` | Move everyone who holds one Gem role on a Gem to another Gem role, in one step. | item, `from_gem_role_key`, `to_gem_role_key` |
-| `received_place` | `shares.received_place` | Add or put a file or other item someone shared with you into your Library in one of your workspaces, or take it out. The item itself never moves. | item, `to_workspace_id` or `take_out` |
+| `received_place` | `shares.received_place` | Choose which of your workspace Libraries hold a file or other item someone shared with you, or take it out of all of them. The item itself never moves. | item, `workspace_ids` |
 | `received_remove` | `shares.received_remove` | Remove something shared with you: your access ends and its card leaves your list. Access a workspace gives you stays. | item |
 | `sent_revoke` | `shares.sent_revoke` | Close person rows and general access levels you shared, by id. | `recipient_ids` or `audience_ids` |
 | `share_team_add` | `shares.team_add` | Share a Gem with a team of its workspace on one viewer share, with a viewer role. Who is in the team is read at each open: a person who joins gets access at once, and a person who leaves loses it at once. | `share_id`, `team_id` |
@@ -140,7 +143,7 @@ target.
 | `gem_list_add` | `shares.gem_list_add` | Add people, contacts, a company's contacts, workspaces or the Organization to a Gem's share list as Editors or Viewers. A workspace or the Organization can only view. | item, `entries`, `role`, `idempotency_key` |
 | `gem_list_change` | `shares.gem_list_change` | Change one row of a Gem's share list: its role, Version, end date, or pause (a Viewer row only). | item, `row_id`, `idempotency_key` |
 | `gem_list_remove` | `shares.gem_list_remove` | Remove one row from a Gem's share list. Their access ends at once. | item, `row_id`, `idempotency_key` |
-| `gem_list_general_access` | `shares.gem_list_general_access` | Set a Gem's General access: `restricted` or `anyone`, an optional passcode, and whether Viewers may copy it. | item, `access`, `idempotency_key` |
+| `gem_list_general_access` | `shares.gem_list_general_access` | Set a Gem's General access: `restricted` or `anyone`, an optional passcode, `ask_email`, and the settings for everyone: `read_receipts` (who opened it), `allow_questions`, `viewers_can_copy`, `link_preview_enabled`. | item, `access`, `idempotency_key` |
 
 Every share write that takes `idempotency_key` needs it. A write that
 answers `gem_share_route_pending` (503) or `share_replay_in_flight` (409) is
@@ -171,7 +174,7 @@ In an Uru thread these ops ask the person first, with this text:
 | `gem_list_add` | Gives people, workspaces or the Organization access to this Gem and emails new people unless notify is false. |
 | `gem_list_change` | Changes one row of this Gem's share list: its role, Version, end date or pause. |
 | `gem_list_remove` | Closes access one person, workspace or the Organization may still be using. |
-| `gem_list_general_access` | Changes who can open this Gem without being on its list. |
+| `gem_list_general_access` | Changes who can open this Gem without being on its list, or a setting for everyone: who opened it, questions, copying or the thumbnail. |
 | `set_share_settings` | Changes how widely this work is shared. |
 | `transfer_ownership` | Gives Library work to somebody else. |
 
@@ -416,9 +419,10 @@ read-only credential may send it.
 
 ### Who may share
 
-- Reading an item's shares needs edit access to the item. Every share write
-  needs edit access and the right to share: the owner, or an Editor while
-  "Editors can share" is on. An outside Editor counts.
+- Reading an item's shares and every share write need the same right: edit
+  access and the right to share. That is the owner, or an Editor while
+  "Editors can share" is on. An outside Editor counts. Other Editors and
+  every Viewer get 403 and see only the owner.
 - `library_collab op="set_share_settings"` with `writers_can_share: false`
   turns "Editors can share" off. When Editors added people or links, it is
   refused with 409 `share_settings_revoke_confirmation_required`
@@ -449,7 +453,9 @@ read-only credential may send it.
   `share_remove_person`. Remove the level instead.
 - `share_remove_person`, `share_revoke` and `sent_revoke` send no email.
 - `share_resend_email` works on any named row. A person with no Uru account
-  gets a new sign-up pass in the email. The email counts toward the daily
+  gets a new sign-up pass in the email. On a Gem's one share list the email
+  carries no pass: it opens the Gem's one address, and a Restricted Gem then
+  asks the person for a code sent to their email. The email counts toward the daily
   limit.
 
 ### Gem roles
@@ -466,19 +472,27 @@ roles, and a Gem role never changes them.
   (`person`, `domain`, `audience` or `default`).
 - `gem_role_key` on `share_create`, `share_add_people` and
   `share_move_person` gives the people the call names that role. Left out,
-  the default role applies.
+  a new person gets the default role, and a person who already has a role
+  keeps it, also when they become an Editor and then a Viewer again. Do
+  not send `null` to clear a role here: use `gem_role_set`.
 - `gem_role_set` changes one entry. `entry` is `{kind: "person",
   recipient_id}`, `{kind: "anyone"}`, `{kind: "organization"}`,
   `{kind: "workspace", workspace_id}` or `{kind: "domain", domain:
   "@example.com"}`. Send the key you read as `expected_gem_role_key`. When
   someone changed it since, nothing changes and the answer is 409
   `role_changed` with `details.current_gem_role_key`: read the share again
-  and tell the person. `null` clears the entry, so the next entry or the
-  default role applies.
+  and tell the person. That key can differ from the row's `gemRole` when
+  the Gem's own people list holds another role for the person. A person
+  with two logins can hold two roles there: when a second try names
+  another key, clear first, then set with `expected_gem_role_key: null`.
+  `null`
+  clears the entry, so the next entry or the default role applies.
 - `gem_role_move` moves every entry on every live Viewer share of the Gem
   that holds `from_gem_role_key` to `to_gem_role_key`, in one transaction.
   Use it when a new Version drops a role that people still hold. It answers
-  the counts it moved.
+  the counts it moved. It can also reach an Editor who holds
+  `from_gem_role_key`, only when the Gem's published Version lists the new
+  role. Else they stay as they are, so check them after the move.
 - The key must be in the Version each share serves: 422
   `role_not_published`. A workspace key cannot give a role that manages
   people. Only the Gem's owner changes the role of Anyone with the link
@@ -578,13 +592,16 @@ the same `state`.
 - A new share makes no shortcut, for every role. A shared item has no
   Library path until you add it, so use the card's `itemId` from
   `sharing_query op=received_list`.
-- `received_place` with `to_workspace_id` adds the item to that workspace's
-  Library, as your one shortcut at its top level. You have one shortcut for
-  each item: adding it to another workspace moves that shortcut, and later
-  shares of the item keep it. `take_out: true` takes your shortcut out; the
-  card and your access stay. Send one of the two. Adding never moves the
-  item, its folder, its connections or its edit rights, and every call on the
-  item runs in the item's workspace.
+- `received_place` with `workspace_ids` sets which of your workspace
+  Libraries hold the item: one shortcut at the top level of each. The list is
+  the full set, and a Library you leave out loses its shortcut. To add one,
+  send the ids in the card's `placement.workspaces` plus the new one. An
+  empty list takes the item out of every Library; the card and your access
+  stay. One workspace that cannot hold it refuses the whole call. Later
+  shares of the item keep your shortcuts. Adding never moves the item, its
+  folder, its connections or its edit rights, and every call on the item runs
+  in the item's workspace. A credential bound to one workspace names only
+  that workspace, and your shortcuts in other Libraries stay.
 - The card's `canPlace` says whether you can add it, and `placeOnlyIn`
   says where: `null` for any of your workspaces but the item's own, or the
   only Libraries a card that comes only from "Everyone in {workspace}" can go
@@ -593,7 +610,7 @@ the same `state`.
   "Everyone in" the item's own workspace shows (`place_only_in` is empty)
   cannot be added: 422 `share_placement_not_available`. A Gem viewer card and
   its pins already reach every workspace.
-- `received_remove` ends your access and takes your shortcut out. It answers
+- `received_remove` ends your access and takes your shortcuts out. It answers
   `accessKeptThrough` when a workspace level still lets you in; the card
   says so first in `removeKeepsAccessIn`.
 - `home_pins_manage op="pins_add"` with `kind="share"`, `target_id` set to
@@ -701,20 +718,20 @@ share names only her:
 { "op": "share_create", "path": "library/Gems/Board Dashboard", "people": [{ "email": "dana@alder.example" }], "gate": { "type": "email_otp" }, "expires_at": "2026-12-31T23:59:59Z", "idempotency_key": "board-dashboard-dana-end" }
 ```
 
-Add a file shared with you to one of your workspace Libraries:
+Keep a file shared with you in two of your workspace Libraries:
 
 ```json
 {
   "op": "received_place",
   "item_id": "<item_id from received_list>",
-  "to_workspace_id": "<one of your workspaces>"
+  "workspace_ids": ["<one of your workspaces>", "<another of your workspaces>"]
 }
 ```
 
-Take your shortcut to it out of your Library. The card and your access stay:
+Take it out of every Library. The card and your access stay:
 
 ```json
-{ "op": "received_place", "item_id": "<item_id from received_list>", "take_out": true }
+{ "op": "received_place", "item_id": "<item_id from received_list>", "workspace_ids": [] }
 ```
 
 Close two rows you shared, from `sent_list`:

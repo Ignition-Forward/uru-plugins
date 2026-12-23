@@ -1,3 +1,9 @@
+## Contents
+
+- [Behavior checks](#behavior-checks)
+- [Choose the address for a saved Version](#choose-the-address-for-a-saved-version)
+- [Verifying a Gem you cannot see](#verifying-a-gem-you-cannot-see)
+
 ## Behavior checks
 
 Check behavior, not only build success.
@@ -11,6 +17,18 @@ Check behavior, not only build success.
   visible.
 
 ## Choose the address for a saved Version
+
+Use `draft_preview` only in the Uru chat that holds the draft. Outside
+that chat, use a saved Version. Keep the same Gem ID throughout.
+
+1. If you already have the saved `version.id`, skip the save. To save
+   Current, call `version_save` without files. Set `source_revision_id`
+   to the revision from your write (`state.sourceRevisionId` in Executor).
+2. Pass `version.id` as `version_id` to `version_get` while the build runs.
+   Stop on failure. Do not save again to check progress.
+3. When ready, call `version_preview` with that `version_id` and a unique
+   `idempotency_key`. While the preview is preparing, retry with the same
+   Version and key. These steps do not publish the Gem or move a Share.
 
 When `version_preview` is ready, keep both addresses private.
 

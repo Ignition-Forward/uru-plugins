@@ -109,7 +109,15 @@ work. Do not read an edit from any other time.
   `base_source_revision_id`. Check `formulaErrorCount` in the answer: a
   workbook with formula errors is not finished. Use this instead of a
   download, an edit in the Sandbox and a new upload.
-- Binary and other generic files use `library_upload`.
+- For a new binary file up to 5 MiB, use `library_upload op=small`.
+  Give `filename`, `content_base64` and a unique `idempotency_key`. Give an existing folder in
+  `path` and a file type in `mime_type`. Uru keeps both files if the name exists.
+  After a timeout, repeat the same request with the same key.
+  Use a new key only for a new file or after `small_upload_failed`.
+- Use an upload session for larger files or replacements.
+- When the upload returns `checking`, call `library_upload_status` with
+  `waitFor.input` to check the same upload. Wait for `admission` to say `ready`. Stop on `failed`
+  or `quarantined`. A missing upload does not confirm success.
 - Gem child files use Gem tools.
 
 ## Links and backlinks
@@ -138,6 +146,8 @@ with `sharing_query op="item_shares"` before you widen it.
   organization levels need a workspace in a real organization.
 - The owner shares. An Editor also shares and changes general access while
   "Editors can share" is on (`set_share_settings` with `writers_can_share`).
+  Only people who can change the sharing see who has the item: every other
+  read of its people answers 403, so tell the person to ask the owner.
   Folders and Bundles follow the same rule.
 - A folder or Bundle share shares everything inside it, and the items
   added later. A Gem inside opens as a view-only Gem link and runs with what

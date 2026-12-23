@@ -45,14 +45,14 @@ function App() {
     const brand = { backgroundColor: site.brand_color };
     return (
         <div className="min-h-screen bg-white text-zinc-900">
-            <header className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
+            <header data-uru-part="site_name" className="mx-auto flex max-w-5xl items-center justify-between px-6 py-5">
                 <span className="text-lg font-semibold">{site.site_name}</span>
                 <a href="#contact" className="rounded-md px-4 py-2 text-sm font-medium text-white" style={brand}>
                     {site.cta_label}
                 </a>
             </header>
 
-            <section className="mx-auto max-w-5xl px-6 py-20">
+            <section data-uru-part="tagline" className="mx-auto max-w-5xl px-6 py-20">
                 <h1 className="max-w-3xl text-4xl font-semibold tracking-tight sm:text-5xl">{site.site_name}</h1>
                 <p className="mt-4 max-w-2xl text-lg text-zinc-600">{site.tagline}</p>
                 <a href="#contact" className="mt-8 inline-block rounded-md px-5 py-3 font-medium text-white" style={brand}>
@@ -60,7 +60,7 @@ function App() {
                 </a>
             </section>
 
-            <section className="bg-zinc-50">
+            <section data-uru-part="features" className="bg-zinc-50">
                 <div className="mx-auto grid max-w-5xl gap-6 px-6 py-16 sm:grid-cols-3">
                     {FEATURES.map(feature => (
                         <article key={feature.title} className="rounded-lg border border-zinc-200 bg-white p-6">
@@ -72,12 +72,12 @@ function App() {
                 </div>
             </section>
 
-            <section className="mx-auto max-w-5xl px-6 py-16">
+            <section data-uru-part="about" className="mx-auto max-w-5xl px-6 py-16">
                 <h2 className="text-2xl font-semibold">About</h2>
                 <p className="mt-4 max-w-3xl whitespace-pre-line text-zinc-700">{site.about}</p>
             </section>
 
-            <section id="contact" className="border-t border-zinc-200">
+            <section id="contact" data-uru-part="contact" className="border-t border-zinc-200">
                 <div className="mx-auto max-w-5xl px-6 py-16">
                     <h2 className="text-2xl font-semibold">{site.cta_label}</h2>
                     <p className="mt-2 text-zinc-600">Tell people how to reach you: an email address, a phone number or a booking link.</p>

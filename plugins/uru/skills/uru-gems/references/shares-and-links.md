@@ -70,9 +70,12 @@ is a person's pin, and a pin to latest is refused. To roll back the whole
 Gem, publish the older Version (below). `expected_current_version_id` inside `version`
 makes the move compare-and-set.
 
-Set `search_indexing_disabled=true` to ask search engines to skip the Uru
+On a Gem viewer link, set `search_indexing_disabled=true` on `share_create`,
+`share_items` or `share_update`. This asks search engines to skip the Uru
 page and the Gem's own public address. This leaves the Gem's `robots.txt`
 file and visitor access unchanged. Use a gate to restrict access.
+Read `gem.search_indexable` for the public address. If false,
+`gem.search_indexing_reason` explains why. Private links stay out of search.
 
 Every Share still serves one exact Version at a time. Do not describe latest
 mode as serving mutable Current, the newest saved Version, or the newest row
@@ -96,7 +99,7 @@ or `item_id`.
 | Add rows as Editors or Viewers | `library_collab op="gem_list_add"` | `uru shares gem-list add <gem>` |
 | Change one row's role, Version, end date or pause | `library_collab op="gem_list_change"` | `uru shares gem-list change <gem> <row-id>` |
 | Remove one row | `library_collab op="gem_list_remove"` | `uru shares gem-list remove <gem> <row-id> --yes` |
-| Set General access | `library_collab op="gem_list_general_access"` | `uru shares gem-list access <gem> restricted\|anyone` |
+| Set General access and the settings for everyone | `library_collab op="gem_list_general_access"` | `uru shares gem-list access <gem> restricted\|anyone` |
 
 - Each of the `rows` of `gem_list` has `id` (send it as `row_id`), `kind`
   (`person`, `contact`, `workspace`, `organization`), `role` (`owner` on the
@@ -104,7 +107,8 @@ or `item_id`.
   published), `expires_at`, `paused_at`, `added_at`, `added_by` (`user_id`
   and `name` of who added the row; null for the owner row and older rows),
   and `source_company` when a company added it. `general` has `access`,
-  `passcode`, `ask_email`, `viewers_can_copy` and `editors_can_share`.
+  `passcode`, `ask_email`, `read_receipts`, `allow_questions`,
+  `viewers_can_copy`, `link_preview_enabled` and `editors_can_share`.
   `can_share` says whether you may change the list.
 - `gem_list_add` takes `entries`, each one of `{"email"}`,
   `{"contact_id"}`, `{"company_id"}` (its contacts that have an email,
@@ -118,12 +122,25 @@ or `item_id`.
   change of a person keeps their Version and end date and sends no email.
 - `gem_list_remove` takes `row_id`. The owner row cannot be removed.
 - `gem_list_general_access` takes `access` (`restricted` or `anyone`).
-  `passcode` (at least 4 characters) needs `anyone`; null clears it and
+  `passcode` (at least 6 characters) needs `anyone`; null clears it and
   leaving it out keeps it. `ask_email` true asks each visitor for an email
   before the Gem opens: it needs `anyone` and can be on with a passcode;
   false turns it off and leaving it out keeps it (CLI `--ask-email` or
-  `--no-ask-email`). `viewers_can_copy` lets Viewers copy the Gem. A
-  workspace key may not open General access or turn the email ask off.
+  `--no-ask-email`). A workspace key may not open General access or turn the
+  email ask off.
+- The same op sets the settings for everyone. They cover the whole Gem, work
+  with `restricted` and `anyone`, and leaving one out keeps it:
+  - `read_receipts` (CLI `--read-status` or `--no-read-status`): true shows
+    who opened the Gem, when and for how long; false counts the opens and
+    names nobody. Off for a new list.
+  - `allow_questions` (`--questions` or `--no-questions`): Viewers can send a
+    question from the Gem to its owner's inbox. Off for a new list.
+  - `viewers_can_copy` (`--viewers-can-copy` or `--viewers-cannot-copy`):
+    Viewers can copy the Gem.
+  - `link_preview_enabled` (`--show-thumbnail` or `--hide-thumbnail`): the
+    Gem's thumbnail shows in link previews and on the card at its address.
+  Copying and the thumbnail need a Viewer or `anyone`. On a Gem with a list,
+  `share_update` refuses `read_receipts` and `allow_questions`: set them here.
 - Teams and email domains are not list rows: use the Share ops above.
 
 ## General access
@@ -142,7 +159,7 @@ is off, and two levels on are refused:
 - `{"anyone":false}`: only the people you name.
 
 The owner sets general access, and so does an Editor while "Editors can
-share" is on. A Gem in a starter (Personal) Organization cannot use the
+share" is on. Nobody else reads who has the Gem. A Gem in a starter (Personal) Organization cannot use the
 Organization or workspace levels (`share_audience_needs_organization`).
 `sharing_query op="item_shares"` returns `organization`: its name, kind,
 whether you are in it, its member count, and the workspaces you may choose.
@@ -247,10 +264,10 @@ Gem, not only open it.
 - Name each person in `people`. An editor Share of a Gem needs at least one
   person. Each person signs in. Nobody gets a URL. The share gives each
   person a card in Shared with me and makes no shortcut. An editor from
-  outside the Gem's workspace can add it to the Library of a workspace of
-  theirs (`library_collab op="received_place"`), as one shortcut at its top
-  level; an editor who is a member sees the Gem where it lives. The Gem
-  itself never moves.
+  outside the Gem's workspace can add it to the Libraries of workspaces of
+  theirs (`library_collab op="received_place"`), as one shortcut at the top
+  level of each; an editor who is a member sees the Gem where it lives. The
+  Gem itself never moves.
 - An editor Share has no Version, gate, general access, expiry or open
   notifications. `share_create` refuses `version`, `gate`, `audience` and
   `notify_on_open` on it by name (`share_field_not_for_kind`); an editor
@@ -328,10 +345,11 @@ people its Gem share reaches.
   note.
 - A new share makes no shortcut. Use the card's `item_id` from
   `received_list`: a shared item has no Library path until it is added.
-- `library_collab op="received_place"` with `to_workspace_id` adds the card's
-  item to that workspace's Library, as your one shortcut at its top level;
-  adding it to another workspace moves that one shortcut. `take_out: true`
-  takes it out, and the card and your access stay. A Gem viewer card cannot
+- `library_collab op="received_place"` with `workspace_ids` sets which of your
+  workspace Libraries hold the card's item, one shortcut at the top level of
+  each. The list is the full set: a Library you leave out loses its shortcut,
+  and an empty list takes the item out of every Library. The card and your
+  access stay. A Gem viewer card cannot
   be added (`share_placement_not_available`); its card and pins reach every
   workspace already.
 - Pin one on Home with `home_pins_manage op="pins_add"`, `kind="share"`,
@@ -340,6 +358,14 @@ people its Gem share reaches.
   where you pin it, and goes when your last way in ends.
 - `library_collab op="received_remove"` ends your access and takes the card
   off your list. Access a workspace gives you stays.
+- `library_collab op="received_save"` with `gem` (address or id) saves a Gem
+  you can only view, with `to_workspace_ids` and `pin`
+  (`uru shares save <gem> [--to-workspace <id>]... [--pin]`). A signed-in
+  visitor of a Gem that is open to anyone can save it too: the card says
+  `opened_by_address: true`, has no sender, and writes no share row. It opens
+  only while Anyone stays on; while Anyone is off the card, shortcuts and pins
+  are gone and a new save is refused. The release switch `gem_anyone_save`
+  of the Gem's workspace turns the address save on.
 
 Do not change source intent or hidden runtime metadata to simulate lifecycle
 state.
@@ -448,7 +474,8 @@ Two moves change how a Link opens. Each Share has its own undo.
   `share_id`, `opens_on`), which asks the person first in a chat.
   `gem_query op="opens_on_list"` answers each Share's `opens_on`,
   `can_open_on_gem_address` and, when it cannot move, `stays` (each with a
-  `code` and a `reason`). Both ops need an owner or editor of the Gem.
+  `code` and a `reason`). Both ops need a person who can change the Gem's
+  sharing: its owner, or an Editor while "Editors can share" is on.
   Operator runbook: `packages/docs/operations/gem-address-move.md`.
 - The Gem's own sign-in for an email-code Link (URU-2028, URU-2327; release
   switch `gem_link_sign_in_move`, off by default): on a Gem that turned its own
@@ -476,7 +503,8 @@ Owners and Admins never wait. Read the rules with `gem_query`
   again after an admin approves.
 - `gem_query` `op="approvals_list"` lists requests (`approval_status`
   waiting, approved, denied, withdrawn, revoked, live or all); name a Gem
-  for its requests. `gem_control_plane` `op="approval_decide"` with `request_id` and
+  for its requests. An Editor who cannot change the Gem's sharing sees only
+  the outside people they asked for. `gem_control_plane` `op="approval_decide"` with `request_id` and
   `decision` approves, denies or revokes (Owners and Admins), or withdraws
   your own waiting request. A revoke keeps what the Gem has now.
 - The link rule `anyone_links` (`allowed`, `code_required`, `off`) binds

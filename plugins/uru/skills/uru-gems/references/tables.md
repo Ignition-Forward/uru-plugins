@@ -430,7 +430,9 @@ value. The page then reads the rows again through the normal read, so row
 rules decide what it sees.
 
 - It needs the release switch `dataset_live_updates` for the workspace. While
-  it is off, the call fails with `workspace_table_live_off`.
+  it is off, the call fails with 404 `workspace_table_live_off`. It was off in
+  Production on December 24, 2026: load the rows again on a timer or a button
+  there.
 - It works on a published Version. A preview reads draft tables, which send no
   notices, so it fails with `workspace_table_live_preview`.
 - The stream opens only when the same call could read the table: the Version
@@ -636,6 +638,32 @@ code. The block is the end state, not a list of steps:
   and names each problem: a field with another type, a retired field, a
   required field that is optional in the workspace, a second title field, or
   a plain table (one made with `create_table`).
+- Where Datasets only is on for the workspace, a publish also compares the
+  block with the one of the Gem's last Release, so it can tell a change of the
+  code from a change of a person. What a person changed stays: a choice they
+  removed or renamed, a check rule or default value they changed, a field they
+  let be empty. The answer lists each one in `table_rule_notes`. A new default
+  value in the code replaces the old one, unless a person changed it too. Any
+  editor who can publish the Gem can add to the tables that a Release of the
+  Gem made, to tables they own and new tables. For a table that someone else
+  owns, the owner or a workspace owner or admin publishes.
+- There, `gems.version_publish` can also answer `published: false` with
+  `data_plan`: what the publish adds (`adds`), what it leaves (`stays`,
+  `kept`), what does not fit (`stops`) and what it must ask (`questions`).
+  Nothing changed yet. It asks when a new column can be the new name of a column
+  that the block no longer lists, when a person deleted a column or renamed a
+  choice that the Version uses, when the code and a person both changed a
+  default value, and when rows that exist need a value in a new required field.
+  Put each question to the person who publishes; do not choose for them. Then
+  publish the same `version_id` again with `data_answers`, for example
+  `{"rename:clients.client_email": "email", "fill:clients.region": "North"}`.
+  Write a `datetime` value with its zone, such as `2026-12-24T10:30:00Z`. When
+  the answer is `published: true` and `live: false` with questions, the earlier
+  Release failed: answer them the same way and publish again.
+  Uru makes all the table changes together, or none, and then the Version goes
+  live. With `required: true` on a field that is optional now, the publish makes
+  it required when every row has a value and no other live Gem uses the table. A
+  new required field in a table that another live Gem uses needs a default value.
 - `indexes` makes reads that filter or sort by a field fast as the table
   grows. Declare one for each filter or sort a page uses on a large table:
 
@@ -728,7 +756,8 @@ names), and each step names a table that `tables` declares:
   their links follow.
 - Each step runs as a dry run first, then through the reviewed change path,
   and goes to the table change log. Only a workspace owner or admin can
-  publish a Version whose steps change anything.
+  publish a Version whose steps change anything; where Datasets only is on,
+  any editor who can publish the Gem can too.
 - A step changes only a table that a Release of this Gem made. The table
   change log records the Gem of each table that a Release makes, and a
   rename keeps it. A step on another table stops the publish with

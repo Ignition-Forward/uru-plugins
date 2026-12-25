@@ -57,9 +57,11 @@ Uru proves who is viewing and gives Gem code one typed value: the viewer.
 Uru access does not reach Gem code (URU-2581). Being an owner or editor in
 Uru does not change what a Gem does: the same person gets the same Gem in the
 Library, at its address and on every link. In the Library the person is
-`anonymous` (the default role) until they click Continue with Uru in the bar
-over the Gem, then `app_user` with their people list role. Only App admin on
-the Gem's people list holds full access. Give powers inside the Gem with
+`anonymous` until they sign in on the Gem's own sign-in screen, then
+`app_user` with their people list role. Before the sign-in, `gemRole` is the
+default role, or a role with the key `anonymous` that grants nothing. So check
+for the roles you allow, never for a role that is not another one (`!==`).
+Only App admin on the Gem's people list holds full access. Give powers inside the Gem with
 [viewer roles](#viewer-roles) and gate on `viewer.gemRole?.key`. Never gate
 on `kind`: a Share page still gives `member` and `share_recipient`.
 
@@ -166,7 +168,10 @@ Each viewer role has these keys:
   Name each action and job that has a `toolRole` in every viewer role that
   may use it. `"all"` in `actions` or `jobs` reaches every bound account,
   also one a later Version adds, and the check before Publish reports it as
-  GS-W7 (a warning; it never stops Publish).
+  GS-W7 (a warning; it never stops Publish). When a job that a viewer starts
+  starts another job, list both jobs in the role. If the role does not list
+  the second job, that job starts, but Uru refuses each call it makes with
+  `role_refused`.
 - `workflows`: a list of slot names this Gem declares in
   `bindings.workflows`, or `"all"`. The role may start, read and stop runs
   of those workflows from the page. An omitted key is an empty list: closed.
@@ -393,6 +398,14 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   Errors are `UruAuthError` with `reason` (`code_wrong`, `too_many` with
   `retryAfterSeconds`, `sign_in_refused`, `bot_check_failed`, `store_down`,
   `email_invalid`, `sign_in_off`, `provider_unavailable`, `flow_invalid`).
+- A browser-only Gem with no `package.json` calls the same methods on
+  `window.uru.auth` in a frame of its Uru share page (a Link page):
+  `session`, `sendCode`, `signIn`, `signOut`, `leave`, `signInWith`,
+  `sendAccessCode` and `askForAccess`, with the same answers and errors.
+  Check `if (window.uru?.auth)` first: it is missing in the Library preview,
+  at the Gem's own address, and until Uru releases it everywhere. With no Uru
+  page above the frame, each step refuses with `flow_invalid`. In one Gem,
+  use either `window.uru.auth` or the SDK client, not both.
 - Google, Microsoft and Uru only prove who the visitor is. Microsoft signs a
   person in only with an address Microsoft vouches for. The same address through any
   provider is one person, and who can join still decides.
@@ -416,6 +429,10 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   Without a session, a page load goes to `auth.signInPath` when the Gem names
   one (list it in `auth.publicPaths` too), and every other request gets 401
   `gem_sign_in_required`. Server code reads the person with `uru.viewer`.
+  On an email-code Link that moved to the Gem's sign-in, the share page asks
+  for the sign-in first. A visitor with neither that sign-in nor
+  the Share's own email code gets 403 before these rules, and the share page
+  asks again when it loads.
 - A Gem that runs on its own server (`runtimeIntent` `server`, `websockets`,
   `nativeDependencies` or `backgroundProcess`) can sign visitors in the same
   way. There only a GET or HEAD of a built file under `/assets/` is public.
@@ -444,7 +461,7 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
 - When a Gem's own sign-in goes live, its email-code Links can move to it
   (once Uru releases this): the people each Link names join the Gem's people
   list, and the Link stops asking for its email code while the served
-  Version declares sign-in and runs no server code. A passcode Link never
+  Version declares sign-in, with or without server code. A passcode Link never
   moves. The owner gets an Activity notice per Share with an Undo.
 - A visitor whom the sign-in does not let in can ask the owner for access:
   `uru.auth.sendAccessCode({ email })` answers
@@ -465,27 +482,37 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
 
 These are planned for a later release. They do not exist today:
 
-- Datasets that filter rows by role (workspace tables have row rules, see
-  [tables](tables.md)), and owner-set viewer `details`;
+- owner-set viewer `details`;
 - an audit record of role checks;
 - an email-code visitor on an anyone link as a viewer kind: give the Gem
   its own sign-in when it must know the person.
 
 Do not build them yourself, and do not build around them. Tell the person what
-Uru does today: the Share decides who opens the Gem, the viewer role decides
-what a page shows, and each group that needs different data gets its own Gem
-or its own Share and Datasets.
+Uru does today: the Share decides who opens the Gem, and the viewer role decides
+what a page shows and which Datasets it reads.
+
+To show each person only some rows of one Dataset, set a
+[row rule on the binding](tables.md#row-rules-on-dataset-bindings). It works
+for members, and for Share recipients who proved their address (use `email`
+for them). A person signed in with the Gem's own sign-in needs an `email` rule
+and the switch `gem_app_user_shared_rows`. Jobs and anonymous Link visitors are
+refused. To set a rule, the switch `gem_row_rules` must be on. Both switches
+were off in Production on December 24, 2026. While they are off, give each
+group that needs different data its own Dataset and list it only in that
+group's role. Never filter rows for privacy in Gem code.
 
 ## Start from the signed-in option
 
 For a team app with named people and roles, start from the signed-in option
 of the hosted starter instead of building sign-in, roles and admin pages:
 copy `templates/tanstack-start-app/`, then copy
-`templates/tanstack-start-app-options/signed-in/` over it. It has the viewer,
-the roles `member`, `lead` and `admin`, one role-filtered Dataset, a settings
-page that answers 403 to every role but Admin, a People and roles page, and
-an audit write. Its `README.md` lists the steps. It is an option of the one
-starter, not a second starter, and it has no sign-in code.
+`templates/tanstack-start-app-options/signed-in/` over it. It has the Gem's
+own sign-in and its sign-in page, the viewer, the roles `member`, `lead` and
+`admin`, one role-filtered Dataset, a settings page that answers 403 to every
+role but Admin, a People and roles page, and an audit write. Its `README.md`
+lists the steps. It is an option of the one starter, not a second starter.
+Keep its `auth` settings: without them each visitor who passes the Share gets
+the default role, which reads the team Dataset.
 
 ## Recipe: a private internal app for named people
 
@@ -520,8 +547,7 @@ own.
 4. Read the key only in server code, and send only the result to the page:
    - in a program job, `createUruServerContext(env).secrets.get("ACME_API_KEY")`;
    - in the request handler of a `runtimeIntent.server = "required"` Gem,
-     `process.env.ACME_API_KEY`. That handler cannot use
-     `createUruServerContext`.
+     `process.env.ACME_API_KEY`.
 5. Bind only the Datasets that every named person may see. Keep
    `dataset_mutation_allowed` false unless the people must write.
 6. Share once: `library_collab` `op="share_create"` with the Gem's `path`,

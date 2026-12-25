@@ -192,8 +192,9 @@ Uru ships four bases, listed in `builtInMolds`, each with its blanks in
   and Admin roles, a settings page for Admins, a people page and an audit
   record in shared storage. No blanks. Each Gem gets its own new, empty team
   Dataset (Name, Status, Owner, Notes), already named in `uru.json` and
-  `src/team.server.ts`, answered as `datasetId`. Save a Version and Publish it,
-  then Share it with the team's named people and give Admin in the Share.
+  `src/team.server.ts`, answered as `datasetId`. It has its own sign-in page.
+  Save a Version and Publish it, then invite the team and give Admin on the
+  Gem's Users tab.
 
 `gem_control_plane op=pour_built_in built_in_mold=<id> path=<Name>.gem` (CLI:
 `uru gems pour --built-in <id> --path <Name>.gem`) makes one private, Not

@@ -3,8 +3,9 @@
 Capabilities use Gem-local names. A query, action, or tool job that calls a
 tool uses `toolRole` and `operation`; the role and operation must already be
 declared by the selected binding. A job may also carry a `schedule`, a
-`data` trigger that starts it when a row changes in a bound Dataset, or a
-`button` trigger that a person starts from the Gem, but an action or query may
+`data` trigger that starts it when a row changes in a bound Dataset, a
+`webhook` that an outside service calls, or a `button` trigger that a person
+starts from the Gem, but an action or query may
 not.
 
 A job can also run code shipped in the Gem. A program job uses this shape:
@@ -42,7 +43,8 @@ For the full handler contract and an example handler, read
 and when to use a Gem job or a workflow, read
 [scheduled jobs](triggers.md#scheduled-jobs). For row triggers, read
 [data triggers](triggers.md#data-triggers). For buttons, read
-[button triggers](triggers.md#button-triggers).
+[button triggers](triggers.md#button-triggers). For a request from an outside
+service, such as a payment service, read [webhooks](triggers.md#webhooks).
 
 ## Contents
 
@@ -92,14 +94,11 @@ The worker starts once for each Machine start. Fly keeps one Machine active.
 Fly restarts the process if the worker returns or throws before shutdown. Code
 must make repeated writes safe. The abort signal is the only shutdown notice.
 
-`createUruServerContext(env)` from `@uru-intelligence/app` does not work
-inside this `fetch` handler, for either request it receives. This runtime is
-the serverful (Fly) provider, and that provider deliberately never gives the
-request handler a runtime token — the call throws every time, not only under
-some conditions. A [program job](#program-jobs) is unaffected: it runs on its
-own dedicated Machine, which is provisioned with its own token regardless of
-this Gem's hosting class. Reach for platform capabilities from a program job,
-not from this `fetch` export.
+This `fetch` handler can call Uru. The private worker request has no visitor,
+so use `createUruGemContext(process.env)` there: it calls as the Gem. For a
+visitor's request, use `createUruServerContext(process.env, { request })`.
+`jobs.progress`, `jobs.checkpoint` and `jobs.step` need a
+[program job](#program-jobs).
 
 ## Program jobs
 
@@ -301,6 +300,10 @@ that a schedule, an event or Run now started; start other runs again with
 `job_start`. Keep the same key when you repeat the call, so only one new run
 starts. The new run names the old one as `retry_of`.
 
+The new run starts from the beginning, so its finished steps run again. One case
+is different: a run that failed after a `jobs.sleep` or `jobs.waitForEvent` keeps
+its saved steps and carries on after the wait.
+
 `runs cancel` takes the durable `run_id`. It records the cancel request, stops
 the selected attempt, and keeps the run pending until Uru confirms the stop.
 The replacement attempt cannot start while the old attempt can still write.
@@ -443,13 +446,19 @@ await context.jobs.sendEvent("quote.answered", { match: orderId, data: { accepte
   before you ask for the answer, or check the answer in a step after a
   timeout. `sendEvent` answers how many waits it ended (at most 100, oldest
   first). Event data holds at most 8 KB.
-- `sendEvent` passes the same role check as `startLater`: a Link visitor or
-  app user can send only when their role lists a job. The event does not say
-  who sent it, so treat its data as input to check, and give a `match` that
-  only the right sender knows (for example an order id and a token).
+- In a request of a viewer with one of the Gem's roles, `sendEvent` and
+  `startLater` fail with `role_refused`, whatever the role lists. Check in
+  your code that this viewer may give this answer, then send it as the Gem:
+  `createUruGemContext(env).jobs.sendEvent(...)`. A job that the viewer
+  started can send, start later and wait. The event does not say who sent
+  it, so treat its data as input to check, and give a `match` that only the
+  right sender knows (for example an order id and a token).
 - A Release published during a wait runs the next part. Keep the names of
   the steps before a wait when you change the job.
 - Cancelling a waiting run stops its next part.
+- The next part stays the job of the person who started it. Uru checks that
+  person's access and role again before it starts and on each call, so a
+  person who lost the Gem during the wait does not carry on (`role_refused`).
 - The wait ends the job by throwing a wait signal. Do not catch it; in a
   `catch`, rethrow when `isUruJobWait(error)` is true.
 - Each wait name runs once per job, like a step name. Wait between steps,

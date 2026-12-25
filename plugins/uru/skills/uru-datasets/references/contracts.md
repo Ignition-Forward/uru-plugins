@@ -223,6 +223,10 @@ from text (`set_config`, `query_to_xml`), also when a text value holds one of
 those two names. It fails with `sql_not_whole` when a quote, a comment or a
 parenthesis has no partner.
 
+A read can leave deleted rows out unless the statement names the column
+`deleted`. Add `WHERE NOT deleted` to read live rows only, or select `deleted`
+to see the deleted rows too.
+
 For `dataset_sql`, a result capped by `max_rows` sets `hasMore`. Pass its
 `nextCursor` back as `cursor`, with the same `sql`, `dataset_ids` and
 `max_rows`, to read the next page.

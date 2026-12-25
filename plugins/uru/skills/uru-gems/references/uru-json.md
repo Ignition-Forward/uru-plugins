@@ -566,7 +566,7 @@ origin/source and the current `uru_runtime_session` checks in that script.
 | `servingMode` | Use for |
 | --- | --- |
 | `static_prerender` | A top-level Gem whose public output is fully produced at build time. |
-| `top_level_app` | A top-level application with runtime routes, server functions, webhooks, or server-only bindings. |
+| `top_level_app` | A top-level application with runtime routes, server functions, or server-only bindings. |
 
 Do not infer serving intent from package files. Set it explicitly in the root
 file. `static_prerender` and `top_level_app` are the current author modes. The
@@ -592,7 +592,7 @@ mode you asked for.
 
 `react` compiles a client bundle at build time and never emits a server bundle
 or a route manifest, so it cannot take `top_level_app` — that mode means
-runtime routes, webhooks, or server-only bindings. For a
+runtime routes or server-only bindings. For a
 React page served at the top level use `static_prerender`; for a real top-level
 application use `tanstack_start` or `server_function`.
 

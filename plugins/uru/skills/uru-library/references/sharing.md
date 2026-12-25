@@ -646,6 +646,7 @@ the same `state`.
 | `share_settings_revoke_confirmation_required` | 409 | Turning "Editors can share" off ends access Editors gave. |
 | `share_placement_not_available` | 422 | The card cannot be added to a Library: a Gem viewer card, an item you edit where it lives, or a card only its own workspace's audience shows. |
 | `gem_share_route_pending` | 503 | The share is saved and a Gem link is settling. Retry with the same key. |
+| `gem_release_address_pending` | 503 | A Gem link move waits for the new Release's address. Nothing changed. Retry with the same key after a few seconds. |
 | `share_replay_in_flight` | 409 | The same key is still running. Retry with the same key. |
 | `role_changed` | 409 | Someone changed the entry's Gem role since you read it. `details.current_gem_role_key` holds it. |
 | `role_not_published` | 422 | The Gem role is not in the Version the share serves. |

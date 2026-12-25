@@ -143,7 +143,8 @@ Keep the runtime IDs separate:
   reason, such as a row rule on a data trigger's Dataset or the run limit,
   next step `fix_trigger`), Links that follow the Gem but did not get its
   published Version after a refused move (kind `links`, next step
-  `fix_links`), and failed job runs (from 1), connection calls
+  `fix_links`), a newest Version that did not build (kind `build`, next step
+  `fix_source`), and failed job runs (from 1), connection calls
   (from 1) and visitor requests (from 3) of the last 24 hours, each with a
   reason, an effect, a next step and the last failed run id. Start a fix there, then read
   that run and its logs. Each `nextStep` names the fix:
@@ -155,7 +156,7 @@ Keep the runtime IDs separate:
   | `fix_trigger` | Read the reason ([triggers](triggers.md)). Change the job's trigger, `limits.runsPerHour` or the row rule, or release again as a person who can read the Dataset. For `start_failed`, read the runs and logs, then `job_start` if the work is still needed. |
   | `fix_connection` | Reconnect the account or choose another one with `upsert_binding` ([accounts](accounts.md)). |
   | `fix_links` | `release_retry` on the published Release ([publishing](publishing.md#retry-or-redeploy-a-release)). Send it again for each Share in `redeploy.linksNotMoved`. |
-  | `fix_source` | `release_retry` on that Version's Release, to build it clean again. |
+  | `fix_source` | For kind `build`, read why with `version_get` (`materialization_error`), and `logs` with `kind` `builds`. Fix the source if it is the cause, then save a new Version (a Git source needs a new commit). For kind `text_removal_rebuild`, `release_retry` on that Version's Release, to build it clean again. |
   | `fix_storage` | The Gem is over its storage limit (kind `storage`). Delete old visitor files or files the Gem wrote (`gem_query` `output_files`, then `output_file_delete`), or raise the limit (`limits.storageMb` in `uru.json`, then publish); lower the visitor limit with `visitor_file_settings_save`. Writes that add bytes stop at once. |
 
   The owner and editors also get one Activity notice per Gem that needs a fix,

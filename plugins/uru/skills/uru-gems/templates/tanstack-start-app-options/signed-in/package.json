@@ -4,8 +4,8 @@
     "type": "module",
     "scripts": {
         "dev": "vite dev",
-        "build": "vite build && bun run check",
-        "check": "tsc --noEmit && oxlint -c oxlint.json --deny-warnings src && bun test --pass-with-no-tests",
+        "build": "bun run check",
+        "check": "vite build && tsc --noEmit && oxlint -c oxlint.json --deny-warnings src && bun test --pass-with-no-tests",
         "type-check": "tsc --noEmit",
         "lint": "oxlint -c oxlint.json --deny-warnings src",
         "test": "bun test",

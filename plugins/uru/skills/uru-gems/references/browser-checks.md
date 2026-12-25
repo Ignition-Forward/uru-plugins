@@ -10,6 +10,8 @@ Check behavior, not only build success.
 
 - Test one main user path.
 - Test empty, loading, error, and permission states.
+- Test the main path at a phone width too (390 by 844). No page may scroll
+  sideways, and each button must be easy to tap.
 - Use server-side Dataset pagination and aggregates.
 - Inspect build and runtime logs after a failure.
 - Return durable run or Release ids for long work.
@@ -79,6 +81,11 @@ console.log('status', response.status());
 console.log('title', await page.title());
 console.log('text length', (await page.innerText('body')).length);
 console.log('console errors', errors.length ? errors : 'none');
+
+await page.setViewportSize({ width: 390, height: 844 });
+await page.screenshot({ path: 'gem-phone.png', fullPage: true });
+const wide = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+console.log('phone', wide > 0 ? `scrolls sideways by ${wide}px` : 'fits');
 await browser.close();
 ```
 

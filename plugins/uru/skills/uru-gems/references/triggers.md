@@ -1,14 +1,16 @@
 # Schedules and triggers
 
 A Gem job can carry a `schedule`, a `data` trigger that starts it when a row
-changes in a bound Dataset, or a `button` trigger that a person starts from
-the Gem. This page covers all three. The job itself is in [jobs](jobs.md).
+changes in a bound Dataset, a `webhook` that an outside service calls, or a
+`button` trigger that a person starts from the Gem. This page covers all four.
+The job itself is in [jobs](jobs.md).
 
 ## Contents
 
 - [Scheduled jobs](#scheduled-jobs)
 - [Data triggers](#data-triggers)
 - [Button triggers](#button-triggers)
+- [Webhooks](#webhooks)
 
 ## Scheduled jobs
 
@@ -23,7 +25,8 @@ Choose a Gem job or a workflow by the work:
 | That Gem work at set times | A Gem job with `schedule`. The schedule takes only `cron` and `timeZone`, and a Release creates it paused. |
 | That Gem work when a row in one of its Datasets is created, changed or deleted | A Gem job with `data`. Read [data triggers](#data-triggers). |
 | That Gem work when a person presses a button in the Gem, with the row and who pressed it | A Gem job with `button`. Read [button triggers](#button-triggers). |
-| Work that starts from a webhook or from an event in a connected app | A workflow. Its trigger slots are `schedule`, `webhook`, `app_event` and `platform_event`. |
+| That Gem work when an outside service sends a request: a payment, a form, a repository push | A Gem job with `webhook`. The job gets the full body. Read [webhooks](#webhooks). |
+| Work that starts from an event in a connected app, or a webhook that an agent must read and judge | A workflow. Its trigger slots are `schedule`, `webhook`, `app_event` and `platform_event`. |
 | Work where an agent decides the steps, with tools, Library skills and files | A workflow. Its agent steps run tools with skills and files. A Gem job runs one tool operation or one handler. |
 | Work that waits for a person to approve before it goes on | A workflow, with a `human_approval` step. A Gem job has no approval step. |
 | A program that must stay active between runs | `runtimeIntent.backgroundProcess`, not a job. |
@@ -245,9 +248,9 @@ Rules that keep a trigger safe:
   starts: Uru reads the change from row history then. For an update, the
   columns that did not change show their value at the job's start.
 - Only a Release creates or changes a trigger. A preview writes nothing.
-- A job that writes to its own Dataset can start itself again. The per-Gem run
-  limit (`limits.runsPerHour`) stops a loop. Use `where` or `fields` so that the
-  job's own write does not match.
+- A job that writes to its own Dataset can start itself again. The loop limit
+  ends such a chain, and the per-Gem run limit (`limits.runsPerHour`) slows it.
+  Use `where` or `fields` so that the job's own write does not match.
 - `events: ["dataset.row_created"]` and the other `dataset.row_*` names are
   refused. A row event needs one named Dataset, so use `data`.
 - Data triggers are off until the `gem_data_triggers` and `gem_run_guard`
@@ -328,3 +331,111 @@ Uru checks the start before the job runs:
 Uru owns `input.trigger` on every job. On a job without `button`, Uru drops a
 `trigger` that the page or Gem code sends, so only Uru can say why a run
 started. When the job has an `inputSchema`, it must accept `trigger`.
+
+## Webhooks
+
+A Gem job can start when an outside service sends a request, such as Stripe
+after a payment. Uru gives the job its own address, checks the sender's
+signature, and starts the job with the body. This works like a Supabase
+Edge Function or a Vercel route that receives a webhook, except that Uru does
+the signature check and the job runs in the background.
+
+```json
+"capabilities": {
+  "jobs": {
+    "stripe_paid": {
+      "handler": { "module": "src/jobs.ts", "export": "stripePaid" },
+      "webhook": { "signature": "stripe", "secret": "STRIPE_WEBHOOK_SECRET" }
+    }
+  }
+}
+```
+
+- `signature` is `stripe`, `github` (the `X-Hub-Signature-256` header) or
+  `standard_webhooks` (the `webhook-signature` header, which Clerk, Resend,
+  Svix and others send). `secret` names the Gem secret that holds the
+  sender's key. Do not add it to `bindings.secrets`: only Uru reads it, and a
+  bound secret with no value stops the first Publish. Write both, or neither.
+- `"webhook": {}` checks no signature. Then anyone who knows the address can
+  start the job, so use it only when the service cannot sign, and never let
+  such a job pay, delete or send something on the word of the body alone.
+- Only a job with a `handler` takes `webhook`. It may also have `schedule`,
+  `events` or `data`, but not `button`.
+
+To turn it on:
+
+1. Publish the Gem. The first Publish makes the address and leaves it paused.
+2. Read `gem_query` `op="event_targets_list"`. The rule can take some seconds
+   to appear after the Publish: read again. The rule with
+   `eventType: "gem_webhook"` has `webhookUrl`, and `webhookSecretName` when it
+   checks a signature. Give that address to the person or the service. The
+   person also finds it, with Copy, on the Gem's Activity tab under Runs. It
+   stays the same for each later Publish. To get a new address, for example
+   when the old one leaked, Publish once without `webhook` and then with it.
+3. The service shows its signing secret when it saves the address. Ask the
+   person for it with `gem_control_plane` `op="request_secret_value"`, the
+   `secret_name` from `uru.json` and `value_for: "live"`. Uru reads the saved
+   value at each request, so you do not Publish again, also when it changes.
+4. Set the rule to `active` with `gem_control_plane`
+   `op="event_target_update"`, `target_id` and `state: "active"`. Read
+   `explanation` in the answer: `active` means that the address is open and a
+   signing secret is saved. Only a test (step 5) proves that the secret is the
+   right one. `webhook_secret_missing` means that step 3 is not done, and
+   `webhooks_switched_off` means that Uru support must turn webhooks on for the
+   workspace. Then the rule has no `webhookUrl`.
+5. Send a test from the service and read the run with `runs_list`.
+   `event_target_run_now` starts the job with no `trigger`, so it does not test
+   a delivery.
+
+The job gets its saved `input` plus `input.trigger`:
+
+```json
+{
+  "kind": "webhook",
+  "id": "evt_1Pabc",
+  "event": "invoice.paid",
+  "content_type": "application/json",
+  "body": { "id": "evt_1Pabc", "type": "invoice.paid", "data": {} }
+}
+```
+
+`body` is the parsed JSON for Stripe, for Standard Webhooks and for a JSON
+content type, and the text as sent for any other: read a form with
+`new URLSearchParams(trigger.body)`. `id` is the sender's delivery id. `event`
+is Stripe's `type`, GitHub's `X-GitHub-Event` or the `type` of a Standard
+Webhooks body, and `null` without a signature. `content_type` is `null` when
+the sender names none. For a sender with no signature, make one job for each
+kind of event.
+
+What to know before you rely on it:
+
+- The answer is `202 {"accepted": true}` as soon as the run is saved. The
+  service never gets the job's result, so a service that needs an answer in
+  the same request (a Slack challenge, a Twilio reply) cannot use it.
+- Stripe and Standard Webhooks senders send a delivery again when they get no
+  `2xx` answer. GitHub does not: a person or a script must send it again, so
+  add a schedule that reads what was missed. The same `id` starts no second
+  run.
+- GitHub signs the body only, not the event name or the delivery id. So the
+  same body starts one run, also under a new `id`, and `event` is a hint: read
+  the facts from the body.
+- Without a signature, Uru takes `id` from the `webhook-id` or
+  `idempotency-key` header, or makes a new one each time.
+- Deliveries can come late or out of order. For money or access, use the body
+  as a sign that something changed, and read the current state from the
+  service's API.
+- The run acts as the Gem, as a scheduled job does. It has no viewer: find the
+  customer from the body, never from `uru.viewer`.
+- The body and the input together stay within 64 KB. A larger delivery gets
+  `413`.
+- Each delivery counts in `limits.runsPerHour` (120 when `uru.json` names
+  none), and an address takes 300 requests a minute. Over a limit the service
+  gets `429`. Set `runsPerHour` for the busiest hour.
+- A wrong signature gets `401`. A paused job, a Gem in the Trash or an unknown
+  address gets `404`. A signing secret with no saved value, or a Stripe or
+  GitHub key shorter than 16 characters, gets `503`.
+- A Publish that removes `signature` from an active webhook pauses it. Set it
+  to `active` again only when an unsigned sender is what you want.
+- Webhook jobs are off until the `gem_webhook_jobs` and `gem_run_guard`
+  switches are on for the workspace. Until then the address answers `404`, and
+  the rule shows no `webhookUrl` and says `webhooks_switched_off`.

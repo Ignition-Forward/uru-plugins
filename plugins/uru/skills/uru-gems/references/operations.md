@@ -89,7 +89,7 @@ and it takes no `op`: `gems.init` is
 | `gems.event_target_release_set` | `gem_control_plane.event_target_release_set` | write | universal | Select one ready Release for one event-started Gem job. Other event rules keep their targets. It pins the job there: a Publish no longer moves it until gems.event_target_follow_gem. |
 | `gems.event_target_run_now` | `gem_control_plane.event_target_run_now` | write | universal | Run one active Gem event rule now. |
 | `gems.event_target_update` | `gem_control_plane.event_target_update` | write | universal | Update one Gem event rule's paused state or job input. |
-| `gems.event_targets_list` | `gem_query.event_targets_list` | read | universal | List a Gem's event rules that start jobs from reported platform events. Each rule has explanation: Active or Not active (it cannot start its job now), with the reason and one next step. |
+| `gems.event_targets_list` | `gem_query.event_targets_list` | read | universal | List a Gem's event rules that start jobs from reported platform events or from an outside service. A webhook job (eventType gem_webhook) has webhookUrl, the address to give to the service, and webhookSecretName, the Gem secret that must hold the service's signing key. Each rule has explanation: Active or Not active (it cannot start its job now), with the reason and one next step. |
 | `gems.fs_batch_write` | `gem_control_plane.fs_batch_write` | write | universal | Write multiple Gem files atomically through the server source layer. Send base_source_revision_id from your last read or write. |
 | `gems.fs_cp` | `gem_control_plane.fs_cp` | write | universal | Copy a Gem project file. |
 | `gems.fs_diff` | `gem_query.fs_diff` | read | universal | Read a git-like diff for Gem source changes. |

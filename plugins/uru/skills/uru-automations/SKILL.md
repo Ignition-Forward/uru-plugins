@@ -1,6 +1,6 @@
 ---
 name: uru-automations
-description: Make, change, run, watch and fix Uru workflows. Use for triggers and schedules, Agent steps and their tools, approval steps, run history, failed runs and a failed step.
+description: Make, change, run, watch and fix Uru workflows. Use for triggers and schedules, Agent steps and their tools, approval steps, rubrics and grades, run history, failed runs and a failed step.
 ---
 
 # Uru Workflows
@@ -56,14 +56,14 @@ person.
 Each tool takes an `op`. Some hosts show each op as its own tool, for example
 `automation_get` for `automation_query` with `op: get`. Read the tool schema
 for the exact fields and limits of each op. Rubrics and grades use the same
-tools; this skill does not cover them.
+tools: read [rubrics and grades](references/rubrics.md) for them.
 
 The CLI has the same work under `uru automations`. Read
 `uru automations --help` and the help of each command before you use it. Do
 not guess flags.
 
 A workflow step cannot call `automation_author` or `automation_execute`.
-Only a person or an ordinary chat turn starts, makes or changes an
+Only a person or an ordinary chat turn starts, makes or changes a
 workflow. A workflow never starts itself.
 
 ## Find and read a workflow
@@ -90,6 +90,14 @@ Name the workflow by `automation_id`, `item_id` or its Library `path`.
 
 ## Change a workflow
 
+Read [steps and patches](references/steps-and-patches.md) before your first
+patch. It holds the exact shapes of steps, trigger slots, conditions, step
+answers and patch ops.
+
+When the person has the workflow open and asks for a change, work on that
+workflow only. If you do not know which one they mean, ask. Do not guess from
+a list.
+
 1. Read it with `op: get` and keep `base_version`.
 2. Write the smallest patch that does the job. Keep the nodes, edges,
    triggers and settings that the person did not ask you to change.
@@ -100,12 +108,13 @@ Name the workflow by `automation_id`, `item_id` or its Library `path`.
    `summary` and the `base_version` you read.
 5. If the answer says that the version changed, read the workflow again.
    Do not guess which version is real.
+6. Tell the person what changed, or what stops the change. Name every gap you
+   left and what closes it (see
+   [what you cannot fill in](references/steps-and-patches.md#what-you-cannot-fill-in)).
+   Say so when a step that had every tool now has fewer.
 
-In Uru chat, the run also has the `automation-graph` skill. It holds the
-exact shapes of nodes, trigger slots, step settings, step outputs and patch
-ops. Read it before your first patch. Outside Uru chat, read those shapes
-from the `automation_author` tool schema and from the graph that `op: get`
-returns, and let `op: validate` check them.
+Name each workflow and step so that a person can find it again. Use an Agent
+or a skill that exists instead of the same instructions in every step.
 
 Do not delete a large part of a graph. Do not delete a workflow unless the
 person asks for it by name. `op: delete` asks for a confirmation, then moves
@@ -133,8 +142,9 @@ trigger.
 Prefer one capable Agent step for work that runs in order. Add a step only for
 different skills, different tools, an approval or a branch.
 
-A later step reads an earlier step's answer through a reference in its text.
-The `automation-graph` skill and the tool schema give the form.
+A later step reads an earlier step's answer through a reference in its text,
+such as `{{nodes.NODE_ID.output}}`. See
+[use data from an earlier step](references/steps-and-patches.md#use-data-from-an-earlier-step).
 
 ### Limits of a step
 

@@ -7,7 +7,8 @@ A run starts in one of these ways:
 - A person or a chat turn starts it: `automation_execute` `op: start`, or
   the workflow page.
 - A schedule.
-- A webhook: an outside service sends a request to the workflow's URL.
+- A webhook: an outside service sends a request to the workflow's URL. When a
+  Gem must get the exact data, use a Gem job with `webhook` (`uru-gems`).
 - An app event: an event in a connected app, such as a new email.
 - A platform event: an event in Uru, such as a changed Dataset row.
 

@@ -2,6 +2,15 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.14 - 2026-12-24
+
+- Explain Gem jobs that an outside service starts at their own address, jobs that a program starts, and how a Gem job keeps its starter and trigger when it waits.
+- Explain webhook addresses, why a webhook cannot start yet, and data trigger starts that the hourly run limit refuses.
+- Explain Gem health when the newest Version did not build, the in-page sign-in bridge, and what a visitor who has not signed in can read.
+- Explain how to rename Library labels in place, how to find the Library list action inside execute, and how Dataset SQL reads moved Datasets.
+- Explain when a workflow pauses after 3 failed runs in a row on a tool that its step cannot use.
+- Start new team apps from the "Full app" starter with sign-in on.
+
 ## 0.6.13 - 2026-12-23
 
 - Explain the Library shortcut and upload status, and what Gem link search and preview messages mean.

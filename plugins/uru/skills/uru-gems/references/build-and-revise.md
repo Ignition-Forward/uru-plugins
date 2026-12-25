@@ -85,7 +85,9 @@
     person who put it in. An editor's saved Version reaches people only when the
     owner or an editor publishes it. Read [Shares](shares-and-links.md#shares)
     first. Include an `idempotency_key` with `share_create`. A write that answers
-    `gem_share_route_pending` is saved; retry it with the same key.
+    `gem_share_route_pending` is saved; retry it with the same key. A move to
+    a new Release that answers `gem_release_address_pending` changed nothing;
+    retry it with the same key after a few seconds.
 7. Verify the published result.
 8. For each later change that people must see, publish: `gem_control_plane` with
    `op=version_publish` and the Gem's `path`, after a save or with `path` and

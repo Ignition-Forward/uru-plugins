@@ -12,7 +12,6 @@
 - [Tests and lint](#tests-and-lint)
 - [SDK and named storage](#sdk-and-named-storage)
 - [Reading back a file the user uploaded](#reading-back-a-file-the-user-uploaded)
-- [Workspace brand](#workspace-brand)
 - [Outside Postgres database](#outside-postgres-database)
 
 ## Source contract
@@ -323,16 +322,20 @@ Choose the smallest runtime that meets the need:
   the Gem with a blocking `runtime_capability_unsupported` diagnostic that
   names the key, so it never becomes ready and never reaches any provider —
   leave them out.
-- **`createUruServerContext(env)` does not work inside this server bundle's own
-  request handler.** A `server: "required"` Gem runs on the serverful (Fly)
-  provider, and that provider deliberately never gives the request handler a
-  runtime token — calling `createUruServerContext` there throws every time. A
-  [program job handler](jobs.md#program-job-handlers) runs on its own dedicated
-  Machine with its own token and does not have this limit. The request
-  handler reads the Gem's declared secrets from `process.env`. If it needs
-  Datasets, actions, or jobs, put that work in a program job. Start the job through the Gem's authenticated browser runtime,
-  Gem tools, or a declared schedule. The request handler cannot create its own
-  runtime token or use `createUruServerContext` to start the job.
+- The request handler of a `server: "required"` Gem can call Uru:
+  `createUruServerContext(process.env, { request })` reads the viewer,
+  Datasets, tables, files and storage, runs actions and starts jobs. Uru
+  checks the viewer's role on each call. Work with no visitor uses
+  `createUruGemContext(process.env)`. The handler reads the Gem's declared
+  secrets from `process.env`.
+  - Server storage is not separate for each viewer: without `shared: true` it
+    is the Gem owner's personal storage. Never keep one visitor's data there
+    without the viewer's id in the key.
+  - `jobs.progress`, `jobs.checkpoint` and `jobs.step` work only inside a
+    [program job](jobs.md#program-job-handlers).
+  - If the context throws because `URU_RUNTIME_TOKEN` is missing, the Gem
+    runs on an old Release: make a new one with
+    [`release_retry`](publishing.md).
 - Set `runtimeIntent.backgroundProcess = true` only for a continuous worker.
   The same server bundle receives one private `POST /_uru/background` request
   with `x-uru-run-source: continuous_worker`. Keep that request pending while
@@ -355,10 +358,12 @@ functions, actions, jobs, or approved bindings.
 
 ## Tests and lint
 
-The TanStack starter has one check command: `bun run check`. It runs the
-type check (`tsc --noEmit`), the lint (`oxlint --deny-warnings src`, rules in
-`oxlint.json`) and the tests (`bun test`). The starter's `build` script is
-`vite build && bun run check`, so Uru runs the check in every Gem build. A
+The TanStack starter has one check command: `bun run check`. It builds the app
+(`vite build`, which also writes `src/routeTree.gen.ts` from the files in
+`src/routes/`), then runs the type check (`tsc --noEmit`), the lint
+(`oxlint --deny-warnings src`, rules in `oxlint.json`) and the tests
+(`bun test`). The starter's `build` script is the same command, so Uru runs
+the check in every Gem build. A
 type error, a lint finding or a failed test fails the build, and the build
 log names it. Read it with `uru gems validate --wait` or the build log of
 the Version.
@@ -439,32 +444,6 @@ itself and checks the caller on every request:
   time, and it expires.
 - A read fails for another Gem's upload, for an upload Uru did not verify, and
   for a file that is gone. Show a plain message and offer the upload again.
-
-## Workspace brand
-
-Each workspace can have a brand: a name, four colors, a heading font, corners,
-a voice note and a logo. Read it with `brand_query op=get` (CLI:
-`uru workspace brand_get`). Every new Gem uses it. In Gem code, read the CSS
-variables `--uru-brand-primary`, `--uru-brand-on-primary`,
-`--uru-brand-accent`, `--uru-brand-background`, `--uru-brand-text`,
-`--uru-brand-dark-background`, `--uru-brand-dark-text`,
-`--uru-brand-font-heading`, `--uru-brand-radius` and `--uru-brand-logo`, or
-the frozen object `window.__uru_brand` (`name`, `colors`, `headingFontStack`,
-`radius`, `logoUrl`, `voice`); with the SDK, `readBrand()` from
-`@uru-intelligence/app` returns that object typed, or `null`. Always give a fallback, such as
-`var(--uru-brand-primary, #3f3a8c)`: a page built before the workspace saved
-a brand has none. Write Gem text in the brand's `voice`.
-
-Uru puts the brand in the page when it builds a Version. A brand change never
-changes a live Gem: it reaches the Gem at its next Version and Publish.
-
-Before you Publish, run the design check: `brand_query op=gem_check
-gem_id=<gem>` (CLI: `uru workspace brand_gem_check --data
-'{"gem_id":"<gem>"}'`). Each warning names its rule
-(`gem.off_palette_color`, `gem.low_contrast_text`, `gem.brand_not_used`,
-`gem.logo_missing`) and a fix request. A warning never blocks a save. Make
-the fix as an Edit, save it as a new Version, tell the person, and Publish
-only when they ask.
 
 ## Outside Postgres database
 

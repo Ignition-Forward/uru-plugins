@@ -223,7 +223,11 @@ link, including the part after `/l/`.
 
 A Share write that takes an `idempotency_key` can answer
 `gem_share_route_pending` (503) while its public URL settles: the Share is
-saved, so retry the identical call with the SAME key. The Gem tools' old
+saved, so retry the identical call with the SAME key. A `share_update` that
+moves a working link to a new Release can answer `gem_release_address_pending`
+(503) until the new Release's address answers: nothing changed and the link
+keeps its Version, so wait a few seconds and retry the identical call with the
+SAME key. The Gem tools' old
 share ops (`gem_control_plane op="share_create"` and the rest,
 `gem_query op="shares_list"`, `share_get`, `share_analytics`), the removed
 `link_*` ops and the `link_id` parameter are refused, and the error names the
@@ -481,8 +485,8 @@ Two moves change how a Link opens. Each Share has its own undo.
   switch `gem_link_sign_in_move`, off by default): on a Gem that turned its own
   sign-in on, a moved email-code Link asks for the Gem's sign-in in place of
   its code, and the move puts the Share's people on the Gem's people list. A
-  passcode Link, a Link with an Organization or workspace level, a Gem with
-  server code, or a Gem without its own sign-in keeps its email code. Runbook:
+  passcode Link, a Link with an Organization or workspace level, or a Gem
+  without its own sign-in keeps its email code. Runbook:
   `packages/docs/operations/gem-link-sign-in-move.md`.
 
 ## Workspace approval and link rules

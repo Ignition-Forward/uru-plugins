@@ -3,7 +3,15 @@
 Use this option when a Gem is for a team of named people who need different
 access: everyone reads the team records, Leads change them, and Admins change
 the settings and give roles. It is an option of the one starter, not a second
-starter. Uru signs people in through the Share. The option has no sign-in code.
+starter.
+
+The app has its own sign-in (`auth` in `uru.json`): an email code or Continue
+with Uru. Uru does each step and keeps the people list. These people can sign
+in: the people the owner invites, the people a live Share of the Gem names, and
+the Gem's owner and editors. The owner can also let in an email domain. Each of
+them starts as a Member and reads the team records, so do not name a person in
+a Share only to show them a page. A visitor with only the address or a passcode
+sees the sign-in page and nothing else.
 
 ## What it adds
 
@@ -12,8 +20,11 @@ starter. Uru signs people in through the Share. The option has no sign-in code.
 | Three viewer roles: `member` (the default, reads the Dataset), `lead` (writes the Dataset), `admin` (manages people, writes the Dataset and the settings) | `uru.json` `roles` |
 | One role-filtered Dataset: a role that does not list it gets no rows | `uru.json` `bindings.datasets` and each role's `datasets` |
 | The viewer and their role, read on the server from the request's viewer proof | `src/team.functions.ts` `viewerUru()` |
+| The sign-in page, the one public path. Every other page load without a session goes to it | `uru.json` `auth`, `src/routes/sign-in.tsx` |
+| Sign out, and leave the app | `UserButton` in `src/routes/index.tsx` |
+| What a page shows when it cannot load, such as after a sign-in ends | `src/page-error.tsx` |
 | A settings page that answers 403 to every role but Admin (and App admins on the people list) | `src/routes/settings.tsx`, `loadSettings` and `saveSettings` |
-| People and roles: give Member or Lead, with a pointer to the Share in Uru for Admins and invitations | `src/routes/people.tsx` |
+| People and roles: give Member or Lead, with a pointer to the Users tab in Uru for Admins and invitations | `src/routes/people.tsx` |
 | An audit write: each settings or role change writes who, which role, when and what to the shared Gem storage | `writeAudit` in `src/team.server.ts` |
 | A test of the role rules against a fake Uru: an Admin's settings change and its audit line, a Member's refused write, a Lead's Dataset write | `src/team.test.ts` |
 
@@ -34,14 +45,22 @@ need them to keep its data safe. Gem code can narrow a role, never widen it.
 3. Rename the app (`name` in `uru.json`, `APP_TITLE` in
    `src/routes/__root.tsx`) and change the role labels if the team uses other
    words. Keep the role keys, or change them in `src/team.server.ts` too.
-4. Run `bun run check`: the type check, the lint and `src/team.test.ts`.
-   Uru runs it in each build too. Change the test when you change a role.
-5. Save a Version, Publish it, then Share the Gem with the team's named people.
-   In the Share, give the Admin role to the people who run the app. Only a
-   named person can hold Admin.
-6. To show each person only their own rows, add a row rule to the Dataset
+4. Run `bun install`, then `bun run check`: the build, the type check, the
+   lint and `src/team.test.ts`. Uru runs it in each build too. Change the test
+   when you change a role.
+5. Save a Version and Publish it. Then open the Gem in the Uru Library, sign in
+   to it once, and use its Users tab: invite the team, and give the Admin role
+   to the people who run the app. You start as a Member too. Set who can open
+   the address on the Sharing tab. The sign-in still decides who gets in. To
+   work on your own computer after that, run `uru dev`: it opens the app with a
+   real viewer. `bun run dev` alone shows "Uru could not prove who is viewing",
+   because only Uru says who the viewer is.
+6. Keep team data out of prerendered pages, such as the starter's `/report`,
+   and out of files in `public/`. Uru serves built files without the sign-in.
+7. To show each person only their own rows, add a row rule to the Dataset
    binding (`gem_row_rules` `op="save"`, `kind="own_rows"`) with an owner
-   field. The roles still decide who may write.
+   field. It needs the switch `gem_row_rules`, which was off in Production on
+   December 24, 2026. The roles still decide who may write.
 
 The option pins `@uru-intelligence/app` 3.1.0: the server viewer proof and
 `people` need 2.5.0 or later.

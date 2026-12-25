@@ -77,8 +77,8 @@ does not name a call.
 
 ## Check your work
 
-Run `bun run check` in a Gem made from the TanStack starter: the type check,
-the lint and the tests in one command. Uru runs the same command in every
+Run `bun run check` in a Gem made from the TanStack starter: the build, the
+type check, the lint and the tests in one command. Uru runs the same command in every
 Gem build, so a Version with a failed check does not build. Test server code
 with `createFakeGem(uruJson)` from `@uru-intelligence/app/testing`: it plays
 Uru in memory and refuses what each `uru.json` role may not do. Read

@@ -1,12 +1,14 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 
+import { PageError } from '../page-error';
 import { loadPeople, setPersonRole } from '../team.functions';
 import type { PersonView } from '../team.functions';
 
 export const Route = createFileRoute('/people')({
     loader: () => loadPeople(),
     component: PeopleRoute,
+    errorComponent: PageError,
 });
 
 const ROLE_CHOICES = [
@@ -38,8 +40,8 @@ function PeopleRoute() {
         <>
             <h1 className="page-heading">People and roles</h1>
             <p className="page-subtitle">
-                Give a person the Member or Lead role here. The Gem owner names Admins and invites people in Uru:
-                open this app in the Uru Library and choose Share.
+                Give a person the Member or Lead role here. The Gem owner invites people and names Admins in Uru:
+                open this app in the Uru Library and choose Users.
             </p>
             <section className="card">
                 <table className="data-table">

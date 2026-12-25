@@ -2,11 +2,13 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
+import { PageError } from '../page-error';
 import { loadSettings, saveSettings } from '../team.functions';
 
 export const Route = createFileRoute('/settings')({
     loader: () => loadSettings(),
     component: SettingsRoute,
+    errorComponent: PageError,
 });
 
 function SettingsRoute() {

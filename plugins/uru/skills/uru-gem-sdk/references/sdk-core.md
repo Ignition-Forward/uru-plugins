@@ -71,6 +71,29 @@ const { rows } = await uru.tables.read({
   Version after the Dataset is on a table. Do not add new ones.
 - Capabilities that `uru.json` declares: `uru.actions.run(name, input)`,
   `uru.jobs.start(name)`, `uru.app.jobStatus(executionId)`, and queries.
+- Workflows are not on this context. `uru.workflows` (the slots of
+  `uru.json` `bindings.workflows`) is on the SDK 3 core client. A server
+  function gets it from `defineFns`. A program job builds it from the same
+  three variables:
+
+  ```ts
+  import { createUru, httpTransport } from '@uru-intelligence/app/core';
+
+  const uru = createUru(
+      httpTransport({
+          baseUrl: env.URU_RUNTIME_API_BASE,
+          deploymentId: env.URU_DEPLOYMENT_ID,
+          headers: { 'x-uru-app-runtime-token': env.URU_RUNTIME_TOKEN },
+          providerRuntime: true,
+      }),
+      'job',
+  );
+  const run = await uru.workflows.start('intake', { row: { datasetId, rowId } });
+  ```
+
+  The workflow must be on. A start of a draft is refused with
+  `gem_workflow_off`, and a Gem copy makes its workflow copies as drafts, so
+  turn each copy on before the copied Gem starts it.
 - Secrets that `uru.json` binds: `uru.secrets.has(name)` and
   `uru.secrets.get(name)`.
 - A program job gets its saved input, the last checkpoint and an abort
@@ -137,8 +160,9 @@ Retry only the read. Do not repeat the write.
   `name` is `null` until a sign-in stores one (today always `null`). With
   Continue with Uru, `email` is the Uru account address. Never authorize in
   browser code on `person.email`; check on the server. Uru access (owner, editor) does not reach Gem code
-  (URU-2581): in the Library a person is `anonymous` until Continue with Uru,
-  then `app_user`.
+  (URU-2581): in the Library a person is `anonymous` until they sign in to
+  the Gem, then `app_user`. Before a visitor signs in, `gemRole.key` can be
+  `anonymous`, which grants nothing: check for the roles you allow.
 - Gate on `viewer.gemRole?.key`, never on `kind`. `gemRole` null is full
   access: an App admin, or a Version with no roles.
 - `uru.viewer.get()` throws `UruViewerError` with a `reason`:

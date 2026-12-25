@@ -548,7 +548,9 @@ editor of the Gem runs it, and only where the workspace switch
    `other_gems`: the other Gems that use the table and see the restore too.
    A table that holds a Dataset stays as it is: use the data restore for it.
    `mode` is `one_transaction` (up to 50,000 changed rows: all tables go back
-   in one step, or none does) or `too_large`.
+   in one step, or none does), `job` (more than 50,000 and up to 250,000
+   changed rows, only where `gem_table_restore_job` is on: the same one step
+   in the background) or `too_large`.
 2. Show the person the plan, the other Gems first. Restore only after they
    say yes to it.
 3. Call `gem_control_plane op="table_restore"` with the same `at`, the
@@ -557,6 +559,18 @@ editor of the Gem runs it, and only where the workspace switch
    a new plan and show it again. A retry with the same key, time and token
    gives the first result (`replayed: true`); the same key with another time
    or token is refused (`gem_table_restore_key_reused`, 409).
+4. With mode `job` the call answers `state: "running"` with `rows_total` and
+   `rows_done`. It takes some minutes. People can read the tables, but a
+   write to one of them is refused (`workspace_tables_locked`, 409): tell the
+   person before you start. Call `table_restore` again a minute later with the
+   same `at`, `plan_token` and `idempotency_key`: it answers `running`,
+   `done` with the result below, or `failed` with `failure.message`. A failed
+   job changed nothing; make a new plan and use a new key, after a minute
+   (`workspace_tables_busy`, 429, until then). The job also fails when, at its
+   end, the person may no longer change the Gem or the switch is off
+   (`gem_table_restore_access_not_confirmed`). A workspace runs one such
+   restore at a time (`gem_table_restore_running`, 409). Table and field
+   changes are refused until it ends.
 
 The result gives each table's `result` (`restored`, `unchanged`, `skipped` or
 `partial`) with its counts, `complete`, and `undo_point`. A table is `partial`

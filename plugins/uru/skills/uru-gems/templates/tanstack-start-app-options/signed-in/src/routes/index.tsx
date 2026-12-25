@@ -1,17 +1,22 @@
 import { Link, createFileRoute } from '@tanstack/react-router';
+import { UserButton } from '@uru-intelligence/app/react';
 
+import { PageError } from '../page-error';
+import { SignInProvider } from '../sign-in-provider';
 import { loadHome } from '../team.functions';
 
 export const Route = createFileRoute('/')({
     loader: () => loadHome(),
     component: HomeRoute,
+    errorComponent: PageError,
 });
 
 function HomeRoute() {
     const home = Route.useLoaderData();
     const fields = home.rows[0] === undefined ? [] : Object.keys(home.rows[0]);
     return (
-        <>
+        <SignInProvider deploymentId={home.deploymentId}>
+            <UserButton afterSignOut={() => window.location.assign('/sign-in')} />
             <h1 className="page-heading">{home.settings.teamName}</h1>
             <p className="page-subtitle">
                 {home.settings.welcome === '' ? 'Signed in.' : home.settings.welcome}{' '}
@@ -54,6 +59,6 @@ function HomeRoute() {
                     </table>
                 )}
             </section>
-        </>
+        </SignInProvider>
     );
 }

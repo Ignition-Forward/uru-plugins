@@ -109,9 +109,6 @@ Check in with the person at these points, and wait for their answer:
 - the first ready Version, before you build the next part;
 - before you publish, unless they asked you to publish.
 
-Use the [workspace brand](references/authoring.md#workspace-brand) in every
-new Gem, and run its design check before you Publish.
-
 ## Uru fonts
 
 To use `Uru Inter`, `Uru Source Serif 4`, or `Uru JetBrains Mono`, add
@@ -146,9 +143,10 @@ document.head.append(link);
 | A team app with named people, roles and an admin page | [signed-in starter option](templates/tanstack-start-app-options/signed-in/README.md) |
 | Datasets, named queries, viewer storage, files a user or visitor uploads | [data](references/data.md) |
 | Workspace tables, typed rows, row rules, tables from a browser-only Gem's page | [workspace tables](references/tables.md) |
-| Connected accounts such as Gmail, sending email, tool roles, bindings, Gem secrets and API keys | [accounts, tools, and secrets](references/accounts.md) |
+| Send an email or a push notice from the Gem | To its signed-in visitors, owner or editors: [notices](references/operate.md#notices). To anyone else: a connected mail account, below |
+| Connected accounts such as Gmail, tool roles, bindings, Gem secrets and API keys | [accounts, tools, and secrets](references/accounts.md) |
 | Program jobs, continuous workers, start, stop, and recover a job | [jobs](references/jobs.md) |
-| Schedules (run every morning or every hour), data triggers, button triggers on a click | [schedules and triggers](references/triggers.md) |
+| Schedules (run every morning or every hour), data triggers, button triggers on a click, webhooks (Stripe, GitHub or another service calls the Gem) | [schedules and triggers](references/triggers.md) |
 | AI models and AI limits in a Gem | [AI in a Gem](references/ai.md) |
 | Operate a live Gem: health, runs, read logs, notices, uptime, approval waits, live data | [operate a live Gem](references/operate.md) |
 | Make a Gem from a Mold (a template), fill its blanks, make a Mold, copy a Gem | [Molds and Pours](references/molds-and-pours.md) |

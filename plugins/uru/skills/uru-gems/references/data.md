@@ -11,6 +11,8 @@
 
 - New Gem code stores and reads rows with `uru.tables` (see
   [workspace tables](tables.md#workspace-tables)), not with `uru.datasets`.
+  Two kinds of Gem need a release switch first; see
+  [where to keep new rows](#where-to-keep-new-rows).
   A browser-only Gem calls `window.uru.tables` from its page, and Uru applies
   the row rules (see [tables from the Gem's page](tables.md#tables-from-the-gems-page)).
   The `uru.datasets` calls still work in existing Gems. Uru moves them to
@@ -31,6 +33,29 @@ gives its `state`, its exact `rows`, its `last_change`, `row_rules` and
 `other_gems`. The answer's `row_limit` is the row limit for each entry. Read it before you change a Dataset another Gem uses, and
 before a data restore. A `no_access` Dataset is one the person cannot read:
 ask its owner for access; do not bind another Dataset in its place.
+
+### Where to keep new rows
+
+Decide by who opens the Gem, before you write data code:
+
+| Who reads or writes the rows | Where to keep them |
+| --- | --- |
+| Gem server code or a job, for workspace members with full access | `uru.tables` |
+| A viewer with a Gem role, a person signed in to the Gem, a Share recipient or a Link visitor | `uru.tables` where `gem_tables_outside_viewers` is on, and `gem_table_rules_v2` too for people who are not members, because they need a named row rule. Else a bound Dataset |
+| The page of a Gem with no server code | `window.uru.tables` where `gem_tables_browser` is on, and the switches of the row above for those viewers. Else a bound Dataset |
+
+All three switches were on in Development and off in Production on
+December 24, 2026. A Gem that uses tables while a switch is off still builds
+and Publishes, and then its viewers get 403 `role_refused`, 404
+`gem_tables_browser_off` or no rows. So test one read before you build the
+rest of the app: add a row that the rule opens, and read it as such a viewer.
+No row, or any 403 or 404, means that tables do not work for that viewer yet.
+
+For a bound Dataset, list it in each role that may read it when the Gem
+declares roles. On the page, a person signed in with the Gem's own sign-in
+sees only the rows that they added, unless `gem_app_user_shared_rows` is on
+and the Gem declares roles. To show them shared rows, read the Dataset in Gem
+server code.
 
 ### Existing Datasets in a browser-only React Gem
 

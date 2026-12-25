@@ -22,7 +22,12 @@ function viewerUru(): UruServerContext {
     return createUruServerContext({ ...process.env }, { request: getRequest() });
 }
 
+export const loadGemAddress = createServerFn({ method: 'GET' }).handler(async () => ({
+    deploymentId: process.env['URU_DEPLOYMENT_ID'] ?? '',
+}));
+
 export interface HomeView {
+    readonly deploymentId: string;
     readonly role: string;
     readonly admin: boolean;
     readonly settings: TeamSettings;
@@ -59,6 +64,7 @@ export const loadHome = createServerFn({ method: 'GET' }).handler(async (): Prom
     const settings = await readSettings(uru);
     const page = await uru.datasets.queryRows(TEAM_DATASET_ID, { limit: 25, offset: 0 });
     return {
+        deploymentId: process.env['URU_DEPLOYMENT_ID'] ?? '',
         role: roleOf(viewer),
         admin: isAdmin(viewer),
         settings,

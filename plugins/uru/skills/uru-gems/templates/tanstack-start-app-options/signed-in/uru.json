@@ -10,6 +10,11 @@
         "mode": "app",
         "safeArea": "viewer"
     },
+    "auth": {
+        "providers": ["email_code", "uru_account"],
+        "signInPath": "/sign-in",
+        "publicPaths": ["/sign-in"]
+    },
     "runtimeIntent": {},
     "bindings": {
         "datasets": [

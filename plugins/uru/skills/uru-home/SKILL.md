@@ -152,7 +152,9 @@ Pinning for a teammate needs no consent step. Do it when the person asks.
 - `op=timeline_day` shows what the rules put on the Timeline from
   `day_starts_at` to `day_ends_at` (UTC times, at most 48 hours apart).
   `op=timeline_calendar_events` previews the events of an approved
-  calendar connection.
+  calendar connection. A rule with an event's `id` as `event_id` matches that
+  date only. For every date of a repeating event, match its title with a
+  `text` match, or tell the person to pick the event in "Edit rules".
 - `home_timeline_manage op=timeline_rule_create` makes a rule with a
   `target`, a `timezone`, a `condition` and an `idempotency_key`. The
   conditions are `weekly` (weekdays and a time window), `calendar_event` (an
@@ -161,9 +163,11 @@ Pinning for a teammate needs no consent step. Do it when the person asks.
 - `op=timeline_rule_update` and `op=timeline_rule_delete` take the rule's
   `expected_updated_at`. A stale value fails: read the rules again.
 - `op=timeline_rules_reorder` takes every rule id the person can see, in the
-  new order. The first rule that matches wins.
-- On the screen, "Edit rules" on the Timeline opens a chat. Do the rule work
-  there with these tools.
+  new order. Every rule that matches shows its item. The order only decides
+  which item comes first when two start at the same time.
+- On the screen, "Edit rules" on the Timeline opens a window where the person
+  adds and edits rules by hand. "Edit in chat" in it opens a chat. Do the rule
+  work there with these tools.
 
 ## Focus
 

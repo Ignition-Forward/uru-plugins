@@ -2,8 +2,8 @@
 
 ## Organization instructions
 
-Organization instructions are one text per Organization, in Organization
-settings > Instructions. Org Owners and Org Admins write them in Uru. Every
+Organization instructions are one text per Organization, in Settings >
+Organization > Instructions. Org Owners and Org Admins write them in Uru. Every
 chat and workflow run in every workspace of that Organization reads them
 under `## Organization instructions`, before the workspace instructions. Where
 the two disagree, the workspace instructions win, and neither changes the
@@ -22,7 +22,7 @@ clients. They read it; they cannot change, manage or share it. Guests and
 external members of the reading workspace get nothing. The grant ends at once
 when either workspace leaves the Organization or the Dataset moves.
 
-Only a person in Uru makes or ends one: Organization settings > Workspaces >
+Only a person in Uru makes or ends one: Settings > Organization > Workspaces >
 Shared for reading. The person must also be a Workspace Owner or Admin of the
 workspace that has the Dataset. No tool, CLI command or API key can make,
 end or list them. If a person asks you to, give them that screen. In the

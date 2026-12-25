@@ -381,9 +381,9 @@ The remaining accepted root fields are operational/display inputs:
   `uru_account_required`: offer Continue with Uru first. A change of
   `account` makes a new Version. Viewer roles stay
   off until the release switch `gem_viewer_account_slots` is on: until then
-  the build refuses `"viewer"`. A viewer role works for a Marketplace, Uru
-  MCP or Custom MCP integration, with the same rule and errors. For an MCP
-  integration, `integration` is its integration key (`managed_mcp_<slug>` or
+  the build refuses `"viewer"`. A viewer role works for a Marketplace app,
+  a connector hosted by Uru or a custom connector, with the same rule and
+  errors. For the last two (MCP), `integration` is its integration key (`managed_mcp_<slug>` or
   `external_mcp_endpoint_<digest>`), and each operation is the exact MCP
   tool name. A company tool or Uru's own tools cannot be a viewer role.
 

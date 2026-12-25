@@ -2,12 +2,14 @@ import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 
 import { PageError } from '../page-error';
+import { Loading, SkeletonTable, WhenLoaded, pageFirst } from '../skeleton';
 import { loadPeople, setPersonRole } from '../team.functions';
-import type { PersonView } from '../team.functions';
+import type { Guarded, PersonView } from '../team.functions';
 
 export const Route = createFileRoute('/people')({
-    loader: () => loadPeople(),
+    loader: () => pageFirst(loadPeople()),
     component: PeopleRoute,
+    pendingComponent: PeopleLoading,
     errorComponent: PageError,
 });
 
@@ -16,8 +18,30 @@ const ROLE_CHOICES = [
     { key: 'lead', label: 'Lead' },
 ] as const;
 
+const HOW_ROLES_WORK =
+    'Give a person the Member or Lead role here. The Gem owner invites people and names Admins in Uru: open this app in the Uru Library and choose Users.';
+
+function PeopleLoading() {
+    return (
+        <Loading label="Loading the people">
+            <h1 className="page-heading">People and roles</h1>
+            <p className="page-subtitle">{HOW_ROLES_WORK}</p>
+            <section className="card">
+                <SkeletonTable columns={['Person', 'Role', 'From', 'Change']} />
+            </section>
+        </Loading>
+    );
+}
+
 function PeopleRoute() {
-    const loaded = Route.useLoaderData();
+    return (
+        <WhenLoaded data={Route.useLoaderData().data} loading={<PeopleLoading />}>
+            {loaded => <People loaded={loaded} />}
+        </WhenLoaded>
+    );
+}
+
+function People({ loaded }: { readonly loaded: Guarded<readonly PersonView[]> }) {
     const router = useRouter();
     const [message, setMessage] = useState('');
 
@@ -39,10 +63,7 @@ function PeopleRoute() {
     return (
         <>
             <h1 className="page-heading">People and roles</h1>
-            <p className="page-subtitle">
-                Give a person the Member or Lead role here. The Gem owner invites people and names Admins in Uru:
-                open this app in the Uru Library and choose Users.
-            </p>
+            <p className="page-subtitle">{HOW_ROLES_WORK}</p>
             <section className="card">
                 <table className="data-table">
                     <thead>

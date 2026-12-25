@@ -144,6 +144,22 @@ Datasets. No SQL text is sent to them.
   Then run `op: apply_change` with the same values. At an asking level that
   asks before writes, both calls ask the person. If the answer is
   `workspace_tables_version_moved`, list again.
+- Where the `datasets_only` switch is on, the owner of a table changes it. A
+  change that can break a live Gem stops with
+  `workspace_table_change_breaks_gems`. Tell the owner the Gems that
+  `check_change` names in `breaks_gems`; only the owner can make that change
+  anyway, on the page of the table. `rename_field` changes only the name people
+  see, and `restore_field` brings back a deleted column with its values.
+- A table in the list with a `libraryDatasetId` has a Library Dataset. Share
+  that Library item to share the table: `access` `view` reads rows, `edit` also
+  writes rows and changes columns, and `owner` does everything. When
+  `dataset_get` answers `gem_table: true`, use its Dataset id and send
+  `gem_table: true` with each call: `dataset_get` then gives the fields and the
+  row count, `dataset_query` reads, searches and counts rows, and `dataset_rows`
+  adds, changes or deletes at most 100 rows in one call. The rules for
+  `workspace_tables` apply to these calls, and a write can ask for approval. Use `workspace_tables` with the
+  `tableName` for columns, row history and restore, and for every call when a
+  Dataset tool answers `dataset_is_table`.
 - `set_row_rule` lets one Gem reach only the rows its rule allows: `all_rows`,
   `own_rows` with a `column`, or `field_matches` with a `column` and
   `viewerAttribute` `user_id` or `email`. A table with no rule gives a Gem no

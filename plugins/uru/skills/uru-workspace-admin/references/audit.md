@@ -20,13 +20,22 @@ rows too.
 
 ## Who reads it
 
-- Workspace Owners and Admins read the activity of their own workspace: the
-  activity list, search and detail. Other members do not.
-- A workspace Auditor reads the activity and the settings of each workspace
-  they audit, without the row details (`metadata`).
-- An Organization's roll-up grants write to the Organization's own record,
-  which a workspace Auditor cannot read. The workspace settings that an
-  Auditor reads list the live grants instead.
+- Workspace Owners and Admins read the activity log of their own workspace in
+  Settings > Workspace > Activity log. Other members do not.
+- Organization Owners and Admins read one log of the Organization and every
+  workspace in it, in Settings > Organization > Activity log.
+- A workspace Auditor reads the same activity log on the Audit page, and the
+  settings, of each workspace they audit.
+- The log says each event in one sentence. A click shows the time and,
+  when the event recorded them, what changed, the device and the network
+  address. Many events have no device, such as a Gem publish, an action from
+  the command line or an action by Uru support. Everyday events, such as
+  sign-ins, show under Everything.
+- The name of a Library item shows only to a person who may open it. A roll-up
+  grant event names its Dataset to every reader of the log.
+- `workspace_audit` and `uru audit` give the rows of the workspace without the
+  details (`metadata`), the device and what the Organization did to it. The
+  workspace settings that they read list the live roll-up grants.
 
 ## Workspace Auditors
 
@@ -38,13 +47,19 @@ gives. Use `workspace_audit` (CLI `uru audit`) with `op` `workspaces`,
 never in a chat agent or a Gem. `add_auditor` and `remove_auditor` change
 nothing: they answer `confirm_on_screen` with a link. Give the person that
 link; a Workspace Owner or Admin opens it with that workspace selected and
-confirms the change in Workspace > Members > Auditors.
+confirms the change in Settings > Workspace > People, under Auditors.
 
 ## Export the activity record
 
-An Auditor, an Owner or an Admin exports the activity of one workspace as one
-CSV or JSON file: the Audit page (Export CSV, JSON), `workspace_audit`
-`op=export_activity`, or `uru audit export`.
+The activity log has an Export CSV button. The file holds the sentences, the
+changes, the device and the network address of the events that the filters show,
+the newest 10,000 at most. The screen says when it is cut. The log opens on the
+last 30 days without everyday events: change the time and pick Everything for
+more.
+
+For a file from a tool, an Auditor, an Owner or an Admin exports the activity
+of one workspace as CSV or JSON with `workspace_audit` `op=export_activity` or
+`uru audit export`. That file has these rules:
 
 - One export holds the newest 10,000 rows of the range at most. When it is
   cut, the file says so (`truncated`, `limit`), and you must tell the person.

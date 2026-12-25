@@ -55,14 +55,16 @@ sharing one item, read `uru-library`. For building a Gem, read `uru-gems`.
   them but gets `needs_person` on every change: the person does it on the
   screen or with the CLI. The role comes from the person's stored
   membership, never from the call.
-- Who pays for chat turns (Settings › Chat) is the person's own choice:
+- Who pays for chat turns (Settings > You > Chats and approvals) is the person's own choice:
   `op=payer_get`, and `op=payer_set` with `mode` `uru_credits`, or `mode`
   `subscription` and `provider` `chatgpt`, `grok` or `cursor`. Connect a plan
-  on Settings › Chat first. Workflows pick their own payer in the builder.
-- Spending limits (Organization › Billing): an Owner or Admin reads them with
+  on Settings > You > Chats and approvals first. Workflows pick their own payer in the builder.
+- Spending limits (Settings > Organization > Plan and billing): an Owner or Admin reads them with
   `op=limits_get`; only the Owner changes them with `op=limits_set`
   (`chat_weekly_budget_usd`, `automations_weekly_budget_usd`,
-  `spending_limit_usd`, `spending_alert_threshold_usd`, `billing_email`).
+  `spending_limit_usd`, `spending_alert_threshold_usd`, `billing_email`). A
+  Workspace Owner or Admin with no billing role in the Organization opens
+  `/app/admin?tab=limits`.
 - Teams: list them with `list_workspace_teams`, read one with
   `op=teams_members`. An Owner or Admin makes and deletes a team
   (`teams_create`, `teams_delete`); they or an admin of the team rename it
@@ -90,28 +92,32 @@ sharing one item, read `uru-library`. For building a Gem, read `uru-gems`.
 
 ## Doors
 
+The Settings page has three tabs: You, the workspace (its name), and the
+Organization (its name). Below, `Settings > Workspace > People` is the People
+page of the workspace tab.
+
 | Work | Screen | MCP operation | CLI |
 | --- | --- | --- | --- |
-| Activity record | Audit page | `workspace_audit` `op=activity` | `uru audit activity` |
-| Activity export | Audit page, Export CSV or JSON | `workspace_audit` `op=export_activity` | `uru audit export` |
+| Activity record | Settings > Workspace > Activity log; Audit page for an Auditor | `workspace_audit` `op=activity` | `uru audit activity` |
+| Activity export | Export CSV on the same page | `workspace_audit` `op=export_activity` | `uru audit export` |
 | Export every workspace table | none yet | `workspace_tables` `op=start_export`, `export_link`; `workspace_tables_query` `op=exports` | `uru tables export`, `exports`, `download` |
 | Workspace settings, read only | Audit page | `workspace_audit` `op=settings` | `uru audit settings` |
-| Auditors | Workspace > Members > Auditors | `workspace_audit` `op=auditors`, `add_auditor`, `remove_auditor` (link only) | `uru audit auditors`, `add`, `remove` |
-| Workspace tool rules | Workspace > Integration Policies | `rules_query` `op=get`, `rules` `op=add`, `remove` (`target: "workspace"`) | `uru rules get --workspace-rules`, `uru rules add --workspace-rules --not-allowed <app:action>` |
-| Own accounts in Gems | Workspace > Integration Policies | `rules` `op=viewer_accounts_set` | `uru rules viewer-accounts on`, `off` |
+| Auditors | Settings > Workspace > People | `workspace_audit` `op=auditors`, `add_auditor`, `remove_auditor` (link only) | `uru audit auditors`, `add`, `remove` |
+| Workspace tool rules | Settings > Workspace > Tools and rules | `rules_query` `op=get`, `rules` `op=add`, `remove` (`target: "workspace"`) | `uru rules get --workspace-rules`, `uru rules add --workspace-rules --not-allowed <app:action>` |
+| Own accounts in Gems | Settings > Workspace > Gems | `rules` `op=viewer_accounts_set` | `uru rules viewer-accounts on`, `off` |
 | Account offers and adoptions | Integrations > Approvals | `connections` `op=offer_answer`, `adoption_answer` | `uru connections offer answer`, `adoption answer` |
 | A Bundle's levels | Bundle > Settings | `bundles_query` `op=settings_get`; `bundles` `op=settings_set` | `uru bundles settings get`, `uru bundles settings set` |
-| Gem rules | Workspace > Integration Policies > Gem approvals | none | none |
+| Gem rules | Settings > Workspace > Gems | none | none |
 | Gem parts list | Gem page, Advanced tab | `gem_query` `op=parts_list` | `uru gems parts` |
-| Who pays for chat turns | Settings › Chat | `platform_settings_query` `op=payer_get`; `platform_settings` `op=payer_set` | `uru workspace payer get`, `uru workspace payer set --data '{"mode":"uru_credits"}'` |
-| Spending limits | Organization › Billing | `platform_settings_query` `op=limits_get`; `platform_settings` `op=limits_set` (Owner) | `uru workspace limits get`, `uru workspace limits set --data '{...}'` |
-| Teams | Admin › Teams | `list_workspace_teams`; `platform_settings_query` `op=teams_members`; `platform_settings` `op=teams_create`, `teams_update`, `teams_delete`, `teams_member_set`, `teams_member_remove` | `uru workspace teams list`, `members`, `create`, `update`, `delete`, `member-set`, `member-remove` |
-| Invitations | Admin › Team | `platform_settings_query` `op=invitations_list`; `platform_settings` `op=invitations_create`, `invitations_resend`, `invitations_revoke` | `uru workspace invitations list`, `create`, `resend`, `revoke` |
-| Delete an account | Settings, Delete account | none (screen only) | none |
+| Who pays for chat turns | Settings > You > Chats and approvals | `platform_settings_query` `op=payer_get`; `platform_settings` `op=payer_set` | `uru workspace payer get`, `uru workspace payer set --data '{"mode":"uru_credits"}'` |
+| Spending limits | Settings > Organization > Plan and billing | `platform_settings_query` `op=limits_get`; `platform_settings` `op=limits_set` (Owner) | `uru workspace limits get`, `uru workspace limits set --data '{...}'` |
+| Teams | Settings > Workspace > People, Teams | `list_workspace_teams`; `platform_settings_query` `op=teams_members`; `platform_settings` `op=teams_create`, `teams_update`, `teams_delete`, `teams_member_set`, `teams_member_remove` | `uru workspace teams list`, `members`, `create`, `update`, `delete`, `member-set`, `member-remove` |
+| Invitations | Settings > Workspace > People | `platform_settings_query` `op=invitations_list`; `platform_settings` `op=invitations_create`, `invitations_resend`, `invitations_revoke` | `uru workspace invitations list`, `create`, `resend`, `revoke` |
+| Delete an account | Settings > You > Profile, Delete account | none (screen only) | none |
 | Hand-over and setup | Hand-over and guided setup screens | `workspace_setup` (link only) | `uru workspace <op>` |
-| Organization instructions | Organization settings > Instructions | `organization_instructions` (read) | `uru workspace organization_instructions` |
-| Roll-up reads | Organization settings > Workspaces > Shared for reading | none | none |
-| End a client workspace | Organization settings > Workspaces | `workspace_end` `op=status`, `request`, `cancel`; `approve` (link only) | `uru workspace end-status`, `end-request`, `end-cancel`, `end-approve` |
+| Organization instructions | Settings > Organization > Instructions | `organization_instructions` (read) | `uru workspace organization_instructions` |
+| Roll-up reads | Settings > Organization > Workspaces > Shared for reading | none | none |
+| End a client workspace | Settings > Organization > Workspaces | `workspace_end` `op=status`, `request`, `cancel`; `approve` (link only) | `uru workspace end-status`, `end-request`, `end-cancel`, `end-approve` |
 
 ## Stop rules
 

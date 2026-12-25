@@ -9,7 +9,9 @@
 Check behavior, not only build success.
 
 - Test one main user path.
-- Test empty, loading, error, and permission states.
+- Test empty, error, and permission states.
+- Test the loading state of each screen with slow data
+  ([the steps](loading.md#check-it-with-slow-data)).
 - Test the main path at a phone width too (390 by 844). No page may scroll
   sideways, and each button must be easy to tap.
 - Use server-side Dataset pagination and aggregates.

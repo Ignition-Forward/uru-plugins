@@ -29,7 +29,8 @@ runs the tools, and there is no step of their own for them.
   branches. From a Condition it is `true` or `false`. From a Human Approval it
   is `approved` or `rejected`.
 - Edges set the order of the steps. They do not carry data.
-- A step has one incoming edge at most. After a Decision, a Condition or a
+- A step has one incoming edge at most, except the Merge of a Parallel, which
+  has one from each branch step. After a Decision, a Condition or a
   Human Approval, each branch keeps its own steps to the end: branches cannot
   meet again at one step or at a Merge. An Agent step has one outgoing edge at
   most. A graph that breaks these rules can save, but it cannot run.
@@ -101,7 +102,7 @@ takes it when nothing else matches.
 **Condition**: `data.conditions` and `data.combineOperation`, with the same
 conditions as a Decision.
 
-A condition is `{ "field": "{{nodes.NODE_ID.FIELD}}", "operator", "dataType",
+A condition is `{ "field": "{{nodes.NODE_ID.output.FIELD}}", "operator", "dataType",
 "value" }`:
 
 | `dataType` | `operator` |
@@ -122,17 +123,19 @@ many times the loop runs, once for each item. The steps do not receive the
 current item, so the task must say how to find the next one.
 
 **Parallel**: `data.nodeIds` names the Agent step of each branch, one step each.
-Pair it with one **Merge** that joins every branch. A workflow with a Parallel
-runs those branches only: one Parallel, one Merge, and no step before the
-Parallel or after the Merge. Uru does not run such a step and does not say so.
+Pair it with one **Merge**: draw an edge from each branch step to the Merge, and
+none from the Parallel to the Merge. A workflow can hold one Parallel and one
+Merge. Steps can come before the Parallel and after the Merge. A second step
+inside a branch fails the run. A step after the Merge can read each branch the
+Merge waits for, and the joined result as `{{nodes.MERGE_ID.output.merged}}`.
 
 ## Use data from an earlier step
 
-Write `{{nodes.NODE_ID.FIELD}}` in a task, an approval message or a condition,
+Write `{{nodes.NODE_ID.output.FIELD}}` in a task, an approval message or a condition,
 with the step's own id and the field name.
 
 - `{{nodes.NODE_ID.output}}` is the whole answer of a step.
-- `{{nodes.NODE_ID.FIELD}}` is one named answer that the step declares.
+- `{{nodes.NODE_ID.output.FIELD}}` is one named answer that the step declares.
 - `{{nodes.trigger.output}}` is what started the run, whichever trigger it was.
 
 A reference must name a step that runs before this one, and a field that this

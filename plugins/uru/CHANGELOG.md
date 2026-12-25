@@ -2,6 +2,18 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.15 - 2026-12-25
+
+- Give each screen of a Gem that waits for data a skeleton, with the parts in the data app, the "Full app" starter and its signed-in option.
+- Start Gem server code on the fast Worker path: leave `runtimeIntent` empty, name outside hosts in `outboundHosts`, and read secrets with `createUruServerContext`.
+- Use the new words of the Integrations page: Shared, Hosted by Uru and custom connectors.
+- Explain how to let a Gem role make AI calls, and the question at Publish about who sees the rows of a table.
+- Explain the Library Dataset of a Gem table, the Dataset tools that read and change its rows, and the check that names live Gems before a table change.
+- Explain who can read the deleted rows of a Dataset.
+- Explain workflow steps before a Parallel and after its Merge, and correct the path to a named answer of a step.
+- Explain the activity log of a workspace and an Organization, and name the current Settings pages.
+- Correct the Activity filters of Home, and explain that API keys are retired for Gem builds in CI.
+
 ## 0.6.14 - 2026-12-24
 
 - Explain Gem jobs that an outside service starts at their own address, jobs that a program starts, and how a Gem job keeps its starter and trigger when it waits.

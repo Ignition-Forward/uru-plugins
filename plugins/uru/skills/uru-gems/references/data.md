@@ -94,9 +94,10 @@ function Items({ datasetId }) {
   }
 
   if (page.error) return <p role="alert">{String(page.error)}</p>;
+  const waiting = page.loading && page.rows.length === 0;
   return (
     <>
-      {page.loading && <p>Loading…</p>}
+      {waiting && <ItemsLoading />}
       <ul>{page.rows.map(row => <li key={row.id}>{(row.fields ?? row).Name}</li>)}</ul>
       <form onSubmit={add}>
         <input aria-label="Name" value={name} onChange={event => setName(event.target.value)} disabled={saving} />
@@ -107,6 +108,10 @@ function Items({ datasetId }) {
   );
 }
 ```
+
+`ItemsLoading` is the skeleton of the list: copy it, `ItemsHead`, `Skeleton` and
+`SKELETON_CSS` from the [data app example](../templates/data-app/main.tsx), and
+read [loading screens](loading.md#react-gem-with-datasets).
 
 For a read-only view, omit the form and keep writes off. To allow a save,
 set `dataset_mutation_allowed` to `true` in `uru.json` and check that the

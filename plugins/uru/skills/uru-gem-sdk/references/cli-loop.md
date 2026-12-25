@@ -126,10 +126,15 @@ and `uru <command> --help` shows one. Add `--json` for output a program reads.
 
 ## CI and scripts
 
-Use a workspace API key (Settings > API Keys), never a copied session token:
+Uru API keys are retired. If the job has an approved token, the person keeps it
+in the CI secret `URU_TOKEN`. Never copy a session from `uru login` into CI, and
+never read it from the keychain or the config file: it acts as that person in
+every workspace. If there is no approved token, tell the person that the job
+cannot sign in to Uru. The CLI does not renew `URU_TOKEN`, so the job fails when
+the token ends:
 
 ```bash
-export URU_TOKEN=<workspace-api-key>
+export URU_TOKEN=<approved-token>
 export URU_WORKSPACE_ID=<workspace-id>
 uru --no-input doctor --json
 ```

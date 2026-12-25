@@ -23,7 +23,8 @@ sees the sign-in page and nothing else.
 | The sign-in page, the one public path. Every other page load without a session goes to it | `uru.json` `auth`, `src/routes/sign-in.tsx` |
 | Sign out, and leave the app | `UserButton` in `src/routes/index.tsx` |
 | What a page shows when it cannot load, such as after a sign-in ends | `src/page-error.tsx` |
-| A settings page that answers 403 to every role but Admin (and App admins on the people list) | `src/routes/settings.tsx`, `loadSettings` and `saveSettings` |
+| A skeleton of each page, sent before its data is there | `HomeLoading`, `SettingsLoading` and `PeopleLoading` in `src/routes/`, parts in the starter's `src/skeleton.tsx` |
+| A settings page whose data call answers 403 to every role but Admin (and App admins on the people list); the page then says why | `src/routes/settings.tsx`, `loadSettings` and `saveSettings` |
 | People and roles: give Member or Lead, with a pointer to the Users tab in Uru for Admins and invitations | `src/routes/people.tsx` |
 | An audit write: each settings or role change writes who, which role, when and what to the shared Gem storage | `writeAudit` in `src/team.server.ts` |
 | A test of the role rules against a fake Uru: an Admin's settings change and its audit line, a Member's refused write, a Lead's Dataset write | `src/team.test.ts` |

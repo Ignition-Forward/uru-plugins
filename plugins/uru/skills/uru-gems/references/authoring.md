@@ -25,11 +25,9 @@ Every Gem has one root `uru.json`.
   "name": "Account Review",
   "description": "Review account health and next steps.",
   "framework": "tanstack_start",
-  "entry": "src/start.ts",
+  "entry": "src/routes/index.tsx",
   "servingMode": "top_level_app",
-  "runtimeIntent": {
-    "server": "required"
-  },
+  "runtimeIntent": {},
   "bindings": {
     "datasets": [],
     "tools": {},
@@ -316,13 +314,18 @@ Choose the smallest runtime that meets the need:
 - Use `server_function` for an API or worker-style server entry.
 - Do not set `servingMode` to `ssr`. That authoring value is rejected. Use
   `top_level_app` for runtime routes or server work.
-- Declare `runtimeIntent.server = "required"` only when the application needs a
-  server, and ship the server bundle in the same Version. `websockets` and
+- Keep `runtimeIntent` empty. A `tanstack_start` or `server_function` Gem with
+  `servingMode` `top_level_app` already runs its server functions and request
+  handlers, on the fast Worker path.
+- Do not set `runtimeIntent.server = "required"` to get server code. It moves
+  the Gem to its own server, which starts slower and refuses `outboundHosts`.
+  Set it only when the build says that the server code cannot run on the
+  Worker path, and ship the server bundle in the same Version. `websockets` and
   `nativeDependencies` parse, but no runtime serves either: the build refuses
   the Gem with a blocking `runtime_capability_unsupported` diagnostic that
   names the key, so it never becomes ready and never reaches any provider —
   leave them out.
-- The request handler of a `server: "required"` Gem can call Uru:
+- The server code of a `top_level_app` Gem can call Uru on both paths:
   `createUruServerContext(process.env, { request })` reads the viewer,
   Datasets, tables, files and storage, runs actions and starts jobs. Uru
   checks the viewer's role on each call. Work with no visitor uses

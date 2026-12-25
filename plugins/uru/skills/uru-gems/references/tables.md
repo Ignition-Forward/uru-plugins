@@ -250,6 +250,26 @@ database and rolls it back, so it fails the same way the real change would.
 When another change came first, the answer is `workspace_tables_version_moved`:
 list the tables again (`workspace_tables_query` `op: list`).
 
+Where the `datasets_only` switch is on, the owner of a table changes it, and a
+workspace role is not needed. New tables and row rules stay with a workspace
+owner or admin. A change that can break a live Gem stops with
+`workspace_table_change_breaks_gems`: a deleted or renamed column, another
+type, a choice taken away, a `restrict` or `cascade` on-delete choice, or a new
+rule that the Gem's writes can fail. The
+check names the Gems in `breaks_gems` (`certain: false` means that Uru cannot
+tell which columns the Gem uses). Tell the owner of the table which Gems use
+it, and publish Versions that no longer need the old column first. An agent
+cannot make the change anyway; only the owner can, on the page of the table.
+
+There, each table that a Publish makes also gets a Library Dataset that the
+Gem's owner owns. The rows stay in the table and the Gem's code does not
+change. Share the Dataset in the Library to let a person open the table outside
+the Gem: a Viewer reads rows, an Editor also writes rows and changes columns.
+The Gem's own row rules stay as they are. Do not bind this Dataset to a Gem:
+declare the table in `tables`. Outside the Gem, `dataset_query` reads its rows
+and `dataset_rows` changes them, each with `gem_table: true`. A Dataset tool that
+answers `dataset_is_table` cannot: use the `workspace_tables` tools.
+
 - `create_dataset_table` makes a table with typed fields. `add_field` adds a
   field, `set_field_options` sets the options of a select or status field,
   and `rename_field_option` renames one option: every row that holds it
@@ -654,6 +674,10 @@ code. The block is the end state, not a list of steps:
   that the block no longer lists, when a person deleted a column or renamed a
   choice that the Version uses, when the code and a person both changed a
   default value, and when rows that exist need a value in a new required field.
+  It also asks who sees which rows of a table that the Gem uses for the first
+  time (`rule:<table>`: `own`, `email:<column>`, `all` or `nobody`). `suggested`
+  names the answer that the screen selects first; `own` is the rows that the
+  person added, and then the Gem's jobs see and change no rows of the table.
   Put each question to the person who publishes; do not choose for them. Then
   publish the same `version_id` again with `data_answers`, for example
   `{"rename:clients.client_email": "email", "fill:clients.region": "North"}`.

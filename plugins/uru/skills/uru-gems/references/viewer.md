@@ -221,6 +221,14 @@ Each viewer role has these keys:
   `jobs` grant, not `tools`. The check before Publish reports a tool role
   that no action or job uses and that a role does not name as GS-I10 (info),
   with the grant to add.
+- `ai`: `true` lets the role make the AI calls of the Gem, from the page and
+  from the Gem's server code during that person's request. An omitted key is
+  closed. Each call uses the workspace's AI credits, so give it only to the
+  roles that need it. Uru reads it only while the `gem_role_ai_grants` switch
+  is on for the Gem's workspace; while it is off, only full access makes an AI
+  call. Save refuses it when `bindings.ai_models` lists no model.
+  `viewer.can` has no check for AI: to hide an AI control, compare
+  `viewer.gemRole?.key` with the roles that have it.
 - `assignable`: people who manage people may give this role to others.
 - `managesPeople`: people with this role may set other people's viewer roles.
   A viewer role is never both `assignable` and `managesPeople`, and the
@@ -297,8 +305,9 @@ the database in `outsideDatabases`), bound tool calls from the page and
 their status and output reads (the role must name the tool role and the
 operation in `tools`; while `gem_role_tool_grants` is off, only full access
 may), server function calls (the role must list the function in
-`functions`, while `gem_role_server_functions` is on), and the AI and
-persona proxies (no viewer role may use them; only full access may).
+`functions`, while `gem_role_server_functions` is on), and AI calls (the
+role must have `"ai": true`; while `gem_role_ai_grants` is off, only full
+access may).
 Endpoints are not
 role-checked; the data calls they make are. Hiding a screen in Gem code is
 not the check: Uru refuses the data behind it anyway. A query on a declared
@@ -318,7 +327,7 @@ bound to one. A query `"all"` grant opens no Dataset. A refused call answers
 `role_not_in_version` (the served Version does not list the viewer's role
 key). `details` names the use as the Gem asked for it: `kind` and `name` for
 a query, action, job, workflow or server function (`server_function`), `datasetId` and `access` for a Dataset, `access` for
-storage.
+storage, and only `kind` `ai` for an AI call.
 
 In the browser, ask before you draw a control:
 `await viewer.can({ kind: 'action', name: 'refund_order' })` reads the
@@ -412,7 +421,7 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
 - Google sign-in uses Uru's Google app, except on a Gem served on one of
   its workspace's custom domains: there it uses the workspace's own Google
   sign-in app when a workspace owner or admin has set one (Settings >
-  General, or `uru gems sign-in google-app set`, which reads the secret from
+  Workspace > Gems, or `uru gems sign-in google-app set`, which reads the secret from
   standard input). The address chooses the app; the Gem does not. The app
   asks only for `openid`, `email` and `profile`. Never put a Google client
   secret in Gem code, `uru.json`, a Dataset or a tool input.
@@ -523,11 +532,18 @@ own.
 1. Use a connection first. If Uru has a connection for the service, bind a
    tool role (see [accounts, tools, and secrets](accounts.md)) and declare
    no secret.
-2. Otherwise declare the key as a Gem secret in `uru.json`:
+2. Otherwise declare the key as a Gem secret in `uru.json`, and the service's
+   host in [`outboundHosts`](uru-json.md):
 
    ```json
+   "runtimeIntent": {},
+   "outboundHosts": ["api.acme.example"],
    "bindings": { "secrets": { "ACME_API_KEY": { "description": "Reads Acme orders" } } }
    ```
+
+   Use the framework `tanstack_start` or `server_function` with `servingMode`
+   `top_level_app`. Leave `runtimeIntent` empty: a Gem with
+   `runtimeIntent.server = "required"` cannot call an outside host.
 
    Never put the key in source, a Dataset, `uru.storage`, a job input, a log,
    or a chat reply.
@@ -546,8 +562,8 @@ own.
    names a declared secret that has no value.
 4. Read the key only in server code, and send only the result to the page:
    - in a program job, `createUruServerContext(env).secrets.get("ACME_API_KEY")`;
-   - in the request handler of a `runtimeIntent.server = "required"` Gem,
-     `process.env.ACME_API_KEY`.
+   - in a server function or request handler,
+     `createUruServerContext({ ...process.env }, { request }).secrets.get("ACME_API_KEY")`.
 5. Bind only the Datasets that every named person may see. Keep
    `dataset_mutation_allowed` false unless the people must write.
 6. Share once: `library_collab` `op="share_create"` with the Gem's `path`,

@@ -50,7 +50,7 @@ that moves. An item not named stays with the person. A client's staff need no se
 ## Workspace instructions
 
 Workspace instructions are not a Library item. They are one text per
-workspace, in Workspace > General > Workspace instructions. Workspace Owners
+workspace, in Settings > Workspace > General. Workspace Owners
 and Workspace Admins write them in Uru; every member can read them. Every chat
 and workflow run of the workspace reads them under `## Workspace
 instructions`. No tool, CLI command or API key can change them: if a person

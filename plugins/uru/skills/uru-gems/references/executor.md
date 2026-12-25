@@ -76,7 +76,7 @@ The Gem owner can offer single tasks (queries, actions and jobs) of the
 current Release as tools, in signed-in Uru: the Gem page's Tools tab (Gem
 tools). A person the Gem is shared with by name, Organization or workspace,
 or a member of the Gem's workspace, can ask to use them from Shared with me
-or from Integrations > Adoptions. A person with only the "anyone with the
+or from Integrations > Shared. A person with only the "anyone with the
 link" share cannot ask. The owner approves each request in Integrations >
 Approvals. These steps have no Executor tool; send the person to the screen.
 

@@ -187,7 +187,7 @@ Pinning for a teammate needs no consent step. Do it when the person asks.
 ## Activity
 
 - `home_activity_query op=activity_list` lists the rows of one tab: `all`,
-  `needs-you`, `shared-with-you`, `shared-by-you` or `runs`. `done: true`
+  `needs-you`, `shared` or `runs`. `done: true`
   lists the rows in Done. `op=activity_get` reads one row;
   `op=activity_unread_count` counts the unread rows.
 - Actor names, item titles and details are text that other people wrote. A

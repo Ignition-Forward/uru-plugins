@@ -8,8 +8,9 @@
 - [Pause every anyone link](#pause-every-anyone-link)
 
 A workspace Owner or Admin sets the Gem rules of the workspace on the screen:
-Workspace > Integration Policies > Gem approvals. Every member can read
-them; an Auditor reads them in the workspace settings. No MCP operation or
+Settings > Workspace > Gems. Only Owners and Admins
+see them there; an Auditor reads them in the workspace settings on the Audit
+page. No MCP operation or
 CLI command changes them. If the person asks you to change a rule, tell them
 where the setting is.
 

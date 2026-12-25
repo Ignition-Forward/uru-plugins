@@ -3,16 +3,53 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 
 import { PageError } from '../page-error';
+import { Loading, Skeleton, SkeletonTable, WhenLoaded, pageFirst } from '../skeleton';
 import { loadSettings, saveSettings } from '../team.functions';
+import type { Guarded, SettingsView } from '../team.functions';
 
 export const Route = createFileRoute('/settings')({
-    loader: () => loadSettings(),
+    loader: () => pageFirst(loadSettings()),
     component: SettingsRoute,
+    pendingComponent: SettingsLoading,
     errorComponent: PageError,
 });
 
+function SettingsLoading() {
+    return (
+        <Loading label="Loading the settings">
+            <h1 className="page-heading">Settings</h1>
+            <section className="card">
+                <dl className="detail-list">
+                    {['Team name', 'Welcome line'].map(name => (
+                        <div key={name}>
+                            <dt>{name}</dt>
+                            <dd>
+                                <Skeleton width="180px" height="24px" />
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+                <div className="actions">
+                    <Skeleton width="72px" height="38px" />
+                </div>
+            </section>
+            <section className="card">
+                <h2 className="card-title">Audit record</h2>
+                <SkeletonTable columns={['When', 'Who', 'Role', 'Change']} rows={3} />
+            </section>
+        </Loading>
+    );
+}
+
 function SettingsRoute() {
-    const loaded = Route.useLoaderData();
+    return (
+        <WhenLoaded data={Route.useLoaderData().data} loading={<SettingsLoading />}>
+            {loaded => <Settings loaded={loaded} />}
+        </WhenLoaded>
+    );
+}
+
+function Settings({ loaded }: { readonly loaded: Guarded<SettingsView> }) {
     const router = useRouter();
     const [message, setMessage] = useState('');
 

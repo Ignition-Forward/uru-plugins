@@ -29,7 +29,7 @@ person.
 | Workflow | `automation`: tool names (`automation_query`, `automation_author`), ids (`automation_id`) and a graph of `nodes` and `edges` |
 | Trigger | `trigger` node; each trigger is a slot in `data.triggers` |
 | Agent step | `agent` node |
-| Human Approval (Approval on the run page) | `human_approval` node |
+| Approval (Human Approval on some screens) | `human_approval` node |
 | Decision | `decision` node |
 | Condition, Loop, Parallel, Merge | `conditional`, `loop`, `parallel`, `merge` nodes |
 | Agent (who the step acts as) | `persona_id` in the step config |

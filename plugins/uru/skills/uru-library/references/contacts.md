@@ -133,7 +133,7 @@ In an Uru thread these ops ask the person first, with this text:
 
 ## My other addresses
 
-A person can prove that other email addresses are theirs (Settings >
+A person can prove that other email addresses are theirs (Settings > You >
 Profile, these ops, or `uru contacts my-addresses`). A share they send to one
 of their own addresses counts as their own, as a share to the sign-in
 address does:

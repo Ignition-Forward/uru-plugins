@@ -74,7 +74,8 @@ full.
 2. Write the plan and wait for the person's approval
    ([Plan first](#plan-first-then-check-in)).
 3. Create a Gem with `gem_control_plane` `op="init"` and the whole starting
-   tree in `files`.
+   tree in `files`. Give each screen that waits for data a
+   [skeleton](references/loading.md) in the shape of that screen.
 4. Change and save in one call: `gem_control_plane` `op="version_save"` with
    the `.gem` `path`, the changed `files`, a `message`, and
    `base_source_revision_id`. If `ready` is false and `poll` is set, use
@@ -153,6 +154,7 @@ document.head.append(link);
 | A Gem with a Git source | [Git-backed Gems](references/git-source.md) |
 | Let agents call a Gem's tools: Gem operations through Executor, Gem skills, tasks as tools | [Executor operations](references/executor.md) |
 | Exact fields of one operation | [operation fields](references/operations.md) |
+| Loading screens: a skeleton for each screen that waits for data | [loading screens](references/loading.md) |
 | Check a Gem in a browser | [browser checks](references/browser-checks.md) |
 
 ## Tools and source

@@ -99,7 +99,7 @@ target.
   `openUrl`. It counts no open, and a workspace key or a Gem token may not
   call it.
 - A folder or Bundle link's `content.view.entries` are its items as they are
-  now, each with `ownerName` and `modifiedAt` when the full view is on.
+  now, each with `ownerName` and `modifiedAt` when they are known.
   `ownerName` is the full name for an item of the person who sent the
   share, and only the first name for an item of anyone else.
   Send `item_id` with one entry's `itemId` to get that entry's `preview`.
@@ -547,8 +547,8 @@ On the share page, each kind shows this:
 
 | Kind | The share page shows |
 | --- | --- |
-| File | A picture of the first page. With the full view on, the whole file in a reader. |
-| Skill | Its name, description and the `SKILL.md` steps, with a count of its other files. With the full view on, each other file opens in place. |
+| File | The whole file in a reader. |
+| Skill | Its name, description and the `SKILL.md` steps, and its other files. Each opens in place. |
 | Agent | Its name, description and instructions, and what is attached. |
 | Dataset | The columns and the first rows, 50 at a time. With download off, the first 50 rows only. |
 | Workflow | An outline of its trigger and steps. |
@@ -557,17 +557,15 @@ On the share page, each kind shows this:
 | Rubric | Its criteria and levels, only while rubric shares are on for its owner. |
 | Gem | No share page view. The link goes to the Gem's own address. With a sign-up pass, the person sees one card first: Open the Gem. |
 
-"The full view" is the share page full view of the item owner's workspace
-(`full_view: true` in the `link_open` answer). A link never gives a download
+An item that has no owner has no full view (`full_view: false` in the
+`link_open` answer): a file shows a picture of its first page, and a skill
+shows only a count of its other files. A link never gives a download
 address to a tool, also when the share allows downloads.
 
 What a link does not show today (a product choice for later; do not promise
 it):
 
-- File: no full reader while the full view is off, and no video or sound
-  player.
-- Skill: the other files are listed by count only while the full view is
-  off.
+- File: no video or sound player.
 - Gem: no share page view.
 - Folder: no view of its own; open an item inside it.
 - Rubric: cannot be shared while rubric shares are off.
@@ -606,10 +604,12 @@ the same `state`.
   says where: `null` for any of your workspaces but the item's own, or the
   only Libraries a card that comes only from "Everyone in {workspace}" can go
   in. Any other workspace answers 422 `share_placement_workspace_not_allowed`.
-- A Gem viewer card, an item you edit where it lives, and a card that only
-  "Everyone in" the item's own workspace shows (`place_only_in` is empty)
-  cannot be added: 422 `share_placement_not_available`. A Gem viewer card and
-  its pins already reach every workspace.
+- A Gem you can only view goes in your Libraries as any other item does. The
+  shortcut opens the shared Gem and gives no other access.
+- An item you edit where it lives, a Gem you can only view because everyone
+  in a workspace can, and a card that only "Everyone in" the item's own
+  workspace shows (`place_only_in` is empty) cannot be added: 422
+  `share_placement_not_available`.
 - `received_remove` ends your access and takes your shortcuts out. It answers
   `accessKeptThrough` when a workspace level still lets you in; the card
   says so first in `removeKeepsAccessIn`.
@@ -644,7 +644,7 @@ the same `state`.
 | `share_link_off_confirmation_required` | 409 | The change takes a live link away. Confirm with the person first. |
 | `share_used_items_confirmation_required` | 409 | An Editor share of a workflow also shares the Library items it uses. Confirm `details.items` with the person first. |
 | `share_settings_revoke_confirmation_required` | 409 | Turning "Editors can share" off ends access Editors gave. |
-| `share_placement_not_available` | 422 | The card cannot be added to a Library: a Gem viewer card, an item you edit where it lives, or a card only its own workspace's audience shows. |
+| `share_placement_not_available` | 422 | The card cannot be added to a Library: a card that is not open, a Gem you can only view because everyone in a workspace can, an item you edit where it lives, or a card only its own workspace's audience shows. |
 | `gem_share_route_pending` | 503 | The share is saved and a Gem link is settling. Retry with the same key. |
 | `gem_release_address_pending` | 503 | A Gem link move waits for the new Release's address. Nothing changed. Retry with the same key after a few seconds. |
 | `share_replay_in_flight` | 409 | The same key is still running. Retry with the same key. |

@@ -2,6 +2,15 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.16 - 2026-12-26
+
+- Explain the retry key of `dataset_rows`, and how Uru moves a Dataset to a typed table with the same calls.
+- Correct what a Gem preview reads and writes: test tables and its own copy of up to 1,000 rows of each Dataset. Emails and connected-app calls still go out.
+- Correct how to go back to an older Version (publish it by its `version_id`) and how to look at a saved Version before you publish it.
+- Explain the private copy that each chat gets when two chats edit one Gem, and the Draft of a Mold update.
+- Explain a Gem's own sign-in page as the first page, with `auth.signInFiles`.
+- Explain the Link controls that work before the first Viewer, and the Uru bar on a Gem's own address.
+
 ## 0.6.15 - 2026-12-25
 
 - Give each screen of a Gem that waits for data a skeleton, with the parts in the data app, the "Full app" starter and its signed-in option.

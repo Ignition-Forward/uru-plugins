@@ -117,6 +117,10 @@ or `item_id`.
   the Organization can only view. Optional: `version_id` (null: the newest
   published), `expires_at`, `message`, and `notify` (default true: each new
   person gets one email).
+- On a Gem with a share list, `share_create` adds the people to the list. It
+  takes `people`, `kind`, `version`, `expires_at`, `notify`, `message` and
+  `gem_role_key`. Set anything else with the `gem_list` ops: a workspace,
+  Anyone, a passcode.
 - `gem_list_change` takes `row_id` and any of `role`, `version_id`,
   `expires_at` (null: no end) and `paused`. Only a Viewer row pauses. A role
   change of a person keeps their Version and end date and sends no email.
@@ -139,7 +143,7 @@ or `item_id`.
     Viewers can copy the Gem.
   - `link_preview_enabled` (`--show-thumbnail` or `--hide-thumbnail`): the
     Gem's thumbnail shows in link previews and on the card at its address.
-  Copying and the thumbnail need a Viewer or `anyone`. On a Gem with a list,
+  Each works before the first Viewer: the list keeps it. On a Gem with a list,
   `share_update` refuses `read_receipts` and `allow_questions`: set them here.
 - Teams and email domains are not list rows: use the Share ops above.
 
@@ -353,9 +357,9 @@ people its Gem share reaches.
   workspace Libraries hold the card's item, one shortcut at the top level of
   each. The list is the full set: a Library you leave out loses its shortcut,
   and an empty list takes the item out of every Library. The card and your
-  access stay. A Gem viewer card cannot
-  be added (`share_placement_not_available`); its card and pins reach every
-  workspace already.
+  access stay. A Gem you can only view can be added too; its shortcut opens
+  the shared Gem. One you can view only because everyone in a workspace can
+  is refused (`share_placement_not_available`).
 - Pin one on Home with `home_pins_manage op="pins_add"`, `kind="share"`,
   `target_id` set to the card's `item_id` and the `section_id` of a pin
   widget (the `uru-home` skill). You can pin it in any workspace; it stays
@@ -470,7 +474,9 @@ Two moves change how a Link opens. Each Share has its own undo.
   own address (`gem_address`). A moved Link still starts on Uru and runs its
   gate, then sends the visitor to the Gem's address. On the Gem's own address
   the visitor loses the Uru bar, what's new, ask the sender, install, the Uru
-  watermark and time on page; opens still count. Only a Link whose Gem address
+  watermark and time on page; opens still count. With the release switch
+  `gem_bar_on_address` (off by default), the bar with these controls shows
+  there too, except on a Gem with its own sign-in. Only a Link whose Gem address
   serves exactly what it serves moves: a pinned Link, a Fly Release, or a page
   that calls Uru inside the page stays framed. A Share moves only when a person
   who can change it opts in: in the Share's menu (**Open on the Gem's own

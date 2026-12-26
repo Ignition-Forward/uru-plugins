@@ -209,12 +209,8 @@ To show or download a stored file later, read
 
 ## Dataset V2
 
-Dataset V2 is the only current Dataset contract. It has one store, reader,
-writer, and public contract. Conversion keeps rows, properties, saved Versions,
-row history, relations, permissions, and external bindings in that contract.
-It does not add dual writes or an old-row fallback. New source, CLI, MCP, and
-API callers use the current Dataset names.
-
-A temporary compatibility gateway may serve one exact sealed Release during
-the migration. It is not an authoring path. Remove it after the active Release
-inventory is clear and its use metric is zero for seven consecutive days.
+Dataset V2 is the only current Dataset contract. Uru moves the rows of a
+Dataset from its older store to a typed table of the workspace. The Dataset
+keeps its id, properties, saved Versions, row history and permissions, and the
+same calls read and write it, so Gem code does not change. New source, CLI, MCP,
+and API callers use the current Dataset names.

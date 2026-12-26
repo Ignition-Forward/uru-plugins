@@ -67,12 +67,13 @@ The tool accepts up to 1,000 rows per write. Keep the request body under
 `YYYY-MM-DD`. Datetime values use UTC with milliseconds. A successful tool
 reply means the database finished the change.
 
-The current `dataset_rows` tool does not accept a caller idempotency key. If a
-write reply is lost, read the target rows and `dataset_history` first. Apply
-only rows that are still missing. Do not replay a write that may have inserted
-rows until you check for duplicates. Tool upsert uses `row_id` for record
-identity and `fields` for customer values, so a business property named `id` can
-keep its name in tool input.
+Pass an optional `idempotency_key` (a retry key of 1 to 128 UTF-8 bytes) to
+`dataset_rows`. If you lose the reply, repeat the same request with the same
+key. Use a new key for a new change. If you have no key, check the target
+rows and `dataset_history` before you write again. Apply only missing changes.
+
+Tool upsert uses `row_id` for record identity and `fields` for customer values,
+so a business property named `id` can keep its name in tool input.
 
 In the Gem SDK, `uru.datasets.queryRows` returns row views with business values
 in `fields` and record details such as `id`, `rowVersion`, `createdAt`, and

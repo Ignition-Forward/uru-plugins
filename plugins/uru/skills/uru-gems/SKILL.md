@@ -207,7 +207,7 @@ Keep build, runtime, permission, quota, and Share failures visible.
 - Do not use old Dataset tools or SDK calls.
 - Do not add wrapper, sub-tool, connection-id, provider-route, or fixed
   connector-catalog fields to `uru.json`.
-- Do not add Draft, Patch, or Version-window state. The root `uru.json` is the
+- Do not add Draft, Patch, or Version-window state to the source. The root `uru.json` is the
   only source-intent file.
 - Do not use `ssr` as a serving mode. It is rejected by the v2 authoring
   contract.

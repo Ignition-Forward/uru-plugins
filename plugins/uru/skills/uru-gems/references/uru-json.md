@@ -547,6 +547,8 @@ Use `viewer` for a Gem's screen behavior. It grants no data or tool access.
   installation.
 
 For app layout, use `height: var(--uru-view-height, 100dvh)` and `width: 100%`.
+The Uru bar on the Gem's own address takes its space from this height, so a
+screen with `100vh` puts its bottom controls under the bar.
 Give scrolling panels `min-height: 0; overflow: auto`. For documents, let the
 body grow rather than setting a fixed height. Uru measures the top-level
 visible screen and sends checked geometry, effective spacing, and display

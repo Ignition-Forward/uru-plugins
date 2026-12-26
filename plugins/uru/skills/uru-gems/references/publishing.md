@@ -33,8 +33,12 @@ Every successful Gem source mutation creates exactly one Edit and moves Current
 to that source state. This includes `fs_write`, `fs_patch`, and
 `fs_batch_write`; a batch call is one Edit even when it changes several files.
 
-Do not invent a Patch, Edit-group, Draft, or session layer. Source revisions are
-internal immutable storage; call them Edits in lifecycle explanations.
+Source revisions are internal immutable storage; call them Edits in lifecycle
+explanations. Do not make a layer of your own beside Edits and Versions. Uru
+makes private copies in two cases. When two chats edit one Gem, each chat writes
+to its own copy, and Uru saves that copy to Current when the turn ends
+([another chat edits the same Gem](build-and-revise.md#another-chat-edits-the-same-gem)).
+A Mold update waits as a Draft in a Pour ([Molds and Pours](molds-and-pours.md)).
 
 ## Draw The Version Boundary
 
@@ -112,9 +116,10 @@ Publish is the one action that moves the Shares that follow a Gem. Call
   `path`, and send no `gem_id`, `source_revision_id`, or `version_id`.
 - With `version_id`, it publishes that saved, ready Version and builds
   nothing. Use it when Current does not build but a saved Version is good.
-- It moves Shares forward only. To go back, restore the older Version (a new
-  Edit, `op="version_restore"` with `base_source_revision_id`) and publish, or
-  pin one Share with `share_update`.
+- To go back, publish the older Version: send its `version_id`. This is a Roll
+  back, and it moves each Share that follows the Gem
+  ([Restore versus Roll back](#restore-versus-roll-back)). To move one Share
+  only, pin it with `share_update`.
 - Pinned Shares and jobs stay on their targets. Jobs that follow the Gem move
   by default. Send `move_jobs: false` to keep them on their current Release.
 - `email_followers: true` (CLI `--email-followers`) emails the people who
@@ -223,9 +228,11 @@ Version that nobody published changes nothing that people see.
 
 ## Preview And Open Behavior
 
-Uru does not serve the unsaved latest state. A Gem that runs on a server cannot
-be opened until a Version is saved and has a ready Release. Library views show
-that Version and offer **Save a Version…** in the Version picker when the
+A Share never serves the unsaved latest state. A Gem that runs on a server
+opens in the Library only from a saved Version with a ready Release. To look at
+a saved Version before that, use `version_preview`
+([the steps](browser-checks.md#choose-the-address-for-a-saved-version)). Library views show
+the Version and offer **Save a Version…** in the Version picker when the
 latest state has unsaved edits; Uru then makes the server Gem's Release ready.
 This changes what the Library shows. It moves no Share: only a publish does.
 
@@ -314,6 +321,7 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`,
 | GS-W12 | An open link (`anyone`) and server functions that are not `readsOnly`: anyone with the link can call them. The function code decides what each caller may do. It never stops Publish | Warning |
 | GS-W13 | The Version has `tableSteps`: the finding lists each table and field that its Release renames, retires or fills, so the person who publishes sees them. It never stops Publish | Warning |
 | GS-W14 | No viewer role can use a linked Dataset directly. Give access only to roles that need it. Keep data for jobs private. This warning does not stop Publish. | Warning |
+| GS-W15 | A package with a known high or critical security fault that the app uses, or a package that is itself harmful. The next step names the version that repairs it. It never stops Publish | Warning |
 | GS-I2 | A Published viewer role that this Version widens (new queries, actions, jobs, Datasets, storage or bound tools) | Info |
 | GS-I3 | A Published viewer role that this Version narrows, and each role of a Gem that had no roles (everyone had full access) | Info |
 | GS-I4 | A Link pinned to an older Version still has a viewer role this Version removes | Info |
@@ -323,6 +331,12 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`,
 | GS-I8 | Each server function in `capabilities.server_functions`, with its labels | Info |
 | GS-I9 | A server function in `capabilities.server_functions` that no code file names, so a call of it gets `server_function_not_found` | Info |
 | GS-I10 | A Gem with `roles`: a tool role of `bindings.tools` that no action or job uses (so the page calls it with `uru.tools.execute`) and that a viewer role does not name in `tools`. The next step names the grant to add, `"tools": { "<tool role>": "all" }`. It never stops Publish | Info |
+| GS-I11 | Packages whose known faults are medium or low, or that only the build uses | Info |
+| GS-I12 | Uru could not compare the packages: the public list did not answer, or no build recorded the versions. Save a new Version to record them | Info |
+
+GS-W15, GS-I11 and GS-I12 show only while the package check is on for the
+workspace. To repair a package, change its version in `package.json` (or the
+dependency that brings it in), save, and check that the build is ready.
 
 Server files are job handler modules that `uru.json` declares, and files under
 `server/`, `jobs/`, `api/`, `functions/`, `pages/api/` or `app/api/`, and

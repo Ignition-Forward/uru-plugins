@@ -92,8 +92,10 @@ and `uru <command> --help` shows one. Add `--json` for output a program reads.
 
 - `uru dev` runs the Gem's own dev script on your computer. Its server code
   calls the Gem's newest ready preview on Uru, so workspace tables are the
-  preview's test tables, never live rows. A Dataset bound to the Gem is the
-  live Dataset: a write to it changes real rows. Start a preview first
+  preview's test tables, and a Dataset bound to the Gem is the preview's own
+  copy: up to 1,000 of the newest live rows. A write changes no live row.
+  Emails, messages and connected-app calls still go out for real. Start a
+  preview first
   (`uru gems versions preview <gem> <version>`) and run `uru env pull` for test
   secret values. Pass your own command after `--`.
   Keep test values in `.env.uru.local`, not `.dev.vars`: `uru dev` stops

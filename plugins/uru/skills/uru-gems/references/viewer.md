@@ -442,6 +442,19 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   for the sign-in first. A visitor with neither that sign-in nor
   the Share's own email code gets 403 before these rules, and the share page
   asks again when it loads.
+- To let your own sign-in page be the first thing a signed-out person meets,
+  on every address and Link of the Gem, name the built files that page needs
+  in `auth.signInFiles`, for example `["/assets/sign-in/*"]` (at most 20, the
+  same form as `auth.publicPaths`). It needs `auth.signInPath`, a page of its
+  own and not `/`, server code, and `providers` exactly `["email_code"]`. Uru
+  then shows only that page before the code: it serves that path and those
+  files, and refuses every other file, path and call. After the code the share list
+  still decides who opens the Gem, with their role. Any other Gem keeps Uru's
+  own email page, and so does a Gem shared with a whole workspace or
+  Organization. `/assets/*` is refused: name a folder of the page's own. Anyone can read these files, so build the page's
+  scripts into a folder of their own with no names, data or code of the rest
+  of the Gem, and read no row while you draw the page. In the page, use the
+  emailed code only. Uru must release this for the workspace first.
 - A Gem that runs on its own server (`runtimeIntent` `server`, `websockets`,
   `nativeDependencies` or `backgroundProcess`) can sign visitors in the same
   way. There only a GET or HEAD of a built file under `/assets/` is public.

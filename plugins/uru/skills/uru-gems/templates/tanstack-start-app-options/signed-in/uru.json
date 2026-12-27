@@ -13,7 +13,8 @@
     "auth": {
         "providers": ["email_code", "uru_account"],
         "signInPath": "/sign-in",
-        "publicPaths": ["/sign-in"]
+        "publicPaths": ["/sign-in"],
+        "signInFiles": ["/assets/sign-in/*"]
     },
     "runtimeIntent": {},
     "bindings": {

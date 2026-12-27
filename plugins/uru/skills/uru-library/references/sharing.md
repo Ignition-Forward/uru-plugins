@@ -1,12 +1,15 @@
 # Sharing
 
-One share model serves every kind of Library item, Gems included. The writes
+Files, folders, Datasets, skills, workflows, Agents, Bundles and rubrics share
+with `share_create`. A Gem has one share list instead: read
+[Share a Gem](#share-a-gem) first when the item is a Gem. The writes
 are `library_collab` ops and the reads are `sharing_query` ops. Name the item
 by its visible `path` or its `item_id`. A share of a shortcut is a share of its
 target.
 
 ## Contents
 
+- [Share a Gem](#share-a-gem)
 - [What each kind takes](#what-each-kind-takes)
 - [Reads: `sharing_query`](#reads-sharing_query)
 - [Writes: `library_collab`](#writes-library_collab)
@@ -18,11 +21,40 @@ target.
 - [Removed ops](#removed-ops)
 - [Examples](#examples)
 
+## Share a Gem
+
+A Gem has one list of who may open it, and one address that they all open.
+Change the list with these ops (CLI: `uru shares gem-list`):
+
+| Task | Op |
+| --- | --- |
+| Read the list, General access and waiting requests | `sharing_query op="gem_list"` |
+| Find people, contacts, companies, workspaces or the Organization | `sharing_query op="gem_list_search"` |
+| Add Viewers or Editors | `library_collab op="gem_list_add"` |
+| Change a row's role, Version, end date or pause | `library_collab op="gem_list_change"` |
+| Remove a row | `library_collab op="gem_list_remove"` |
+| Restricted or Anyone, a passcode, and the settings for everyone | `library_collab op="gem_list_general_access"` |
+
+- `share_create` and `share_items` also put people on a Gem's list when they send
+  only `people` with a role, a Version, an end date and a note. With no `people`,
+  an open `audience`, a passcode, an email allowlist or another link setting,
+  they are refused (`share_invalid`), and the error names the op to use.
+- `share_get`, `item_shares`, `share_opens`, `share_resend_email` and
+  `share_sign_out` work on a Gem's list too.
+- Teams and email domains are not on a Gem's list. Add people, a company's
+  contacts or a workspace.
+- `share_pause`, `share_resume`, `share_rotate`, `share_app_address`,
+  `share_team_add`, and `share_update` with a `gate` or an `audience` are only for
+  the few older Gems whose `gem_list` answers `unmoved_shares` above 0. Do not
+  use them on another Gem.
+
+The `uru-gems` skill's Shares reference has the fields of each op.
+
 ## What each kind takes
 
 | Item kind | Roles (`kind`) | Settings of a viewer or commenter share |
 | --- | --- | --- |
-| Gem | `editor`, `viewer` | `version`, `gate`, `notify_on_open`, `search_indexing_disabled` (on `share_create`, `share_items` or `share_update`) |
+| Gem | `editor`, `viewer` | See [Share a Gem](#share-a-gem) |
 | Bundle | `editor`, `viewer` | `gate`, `notify_on_open` |
 | Folder | `editor`, `commenter`, `viewer` | `gate`, `notify_on_open`, `download` |
 | File, Dataset | `editor`, `commenter`, `viewer` | `gate`, `notify_on_open`, `download` |
@@ -34,13 +66,12 @@ target.
   with 422 `share_field_not_for_kind` and names the field.
 - An editor share has no link settings. People outside the item's workspace
   may be Editors on every kind.
-- A Gem editor share has no expiry. An editor uses every connection, Dataset
+- An Editor of a Gem uses every connection, Dataset
   and secret the Gem holds, as the person who put it in. See the `uru-gems`
   skill.
 - Anyone with the link is always view only.
-- A rubric shares only while rubric shares are on for you in its workspace;
-  while they are off, a rubric is not found. A share of a rubric you neither
-  own nor edit is refused as not found, and nothing is written.
+- A share of a rubric you neither own nor edit is refused as not found, and
+  nothing is written.
 
 ## Reads: `sharing_query`
 
@@ -197,7 +228,7 @@ own Library shortcut and your own list of what was shared with you.
   workspace level gives the share's role; `role`, when sent, must equal
   `kind`. A viewer share that names nobody and sends no `audience` opens to
   anyone with the link. Any other share names at least one person or opens
-  general access, and a Gem editor share always names people.
+  general access.
 - `gate`: the gate of the general access link. `type` is `none`, `email_otp`
   (the default), or `passcode`. A passcode gate needs `passcode`;
   `email_allowlist` lists who an email code admits: full addresses
@@ -232,9 +263,10 @@ is refused and they prove their address again; their access stays. To end
 access, remove the person (`op=share_remove_person`) or take their address or
 domain off `email_allowlist`: each takes effect on their next request.
 
-### Share a Gem with a team
+### An older Gem shared with a team
 
-A Gem viewer share can name teams of the Gem's own workspace. List them with
+Do not start a new team share: a Gem's list has no team rows. An older Gem
+viewer share can name teams of the Gem's own workspace. List them with
 `sharing_query` `op=share_team_choices` (CLI `uru shares team list <gem>`),
 then call `library_collab` `op=share_team_add` with `share_id`, `team_id` and
 an optional `gem_role_key` (CLI
@@ -307,7 +339,8 @@ access makes no share.
 `share_update` changes only the fields you send: `name`, `message` (`null`
 clears it), `gate`, `expires_at` (`null` clears it), `notify_on_open`,
 `download`, `audience`, `version`, and `search_indexing_disabled` (a Gem
-viewer share). `audience` replaces the whole general access.
+viewer share). `audience` replaces the whole general access. On a Gem's list,
+`gate`, `audience`, `read_receipts` and `allow_questions` are refused.
 
 A gate, Version, expiry, open notice or download change for a person is
 `share_update` on the share that names them, never a second `share_create`.
@@ -337,10 +370,12 @@ Tell the person you work for who will lose the link and how many opened it
 `audience_confirm_link_off: true` only after that person agrees. People the
 share names keep their own links.
 
-### Pause one Gem Link
+### Pause a person or an older Gem Link
 
-Pause a Gem Link to stop it for a while and keep everything about it. To end
-it for good, revoke it (`share_revoke`).
+To pause one Viewer or workspace of a Gem, send `gem_list_change` with the
+`row_id` and `paused: true`, and `paused: false` to resume. The steps below are for
+an older Gem that still has Links. To end a Link for good, revoke it
+(`share_revoke`).
 
 1. `library_collab` `op=share_pause` with `share_id` and `idempotency_key`
    (CLI `uru shares pause <share-id> --yes`).
@@ -554,8 +589,8 @@ On the share page, each kind shows this:
 | Workflow | An outline of its trigger and steps. |
 | Folder | Its items as they are now. Open an item inside it to see it. |
 | Bundle | Its items on the left, one open on the right. |
-| Rubric | Its criteria and levels, only while rubric shares are on for its owner. |
-| Gem | No share page view. The link goes to the Gem's own address. With a sign-up pass, the person sees one card first: Open the Gem. |
+| Rubric | Its criteria and levels. |
+| Gem | No share page view. Everyone opens the Gem's own address, and Uru asks there for an email code, a passcode or nothing. |
 
 An item that has no owner has no full view (`full_view: false` in the
 `link_open` answer): a file shows a picture of its first page, and a skill
@@ -568,7 +603,6 @@ it):
 - File: no video or sound player.
 - Gem: no share page view.
 - Folder: no view of its own; open an item inside it.
-- Rubric: cannot be shared while rubric shares are off.
 
 A link that does not open shows one card. Tell the person what it says:
 
@@ -712,11 +746,10 @@ Make Dana an Editor where she was a Viewer (she keeps one access, her row and he
 { "op": "share_create", "path": "library/Clients/Alder Board Pack", "kind": "editor", "people": [{ "email": "dana@alder.example" }], "idempotency_key": "board-pack-dana-editor" }
 ```
 
-Move Dana's Gem link to an email code and an end date, in place when her
-share names only her:
+Share a Gem with Dana until the end of the year:
 
 ```json
-{ "op": "share_create", "path": "library/Gems/Board Dashboard", "people": [{ "email": "dana@alder.example" }], "gate": { "type": "email_otp" }, "expires_at": "2026-12-31T23:59:59Z", "idempotency_key": "board-dashboard-dana-end" }
+{ "op": "gem_list_add", "path": "library/Gems/Board Dashboard.gem", "role": "viewer", "entries": [{ "email": "dana@alder.example" }], "expires_at": "2026-12-31T23:59:59Z", "idempotency_key": "board-dashboard-dana" }
 ```
 
 Keep a file shared with you in two of your workspace Libraries:

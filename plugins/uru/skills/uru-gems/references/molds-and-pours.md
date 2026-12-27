@@ -28,7 +28,10 @@ else is normal code that the new Gem's owner can edit.
   in Uru chat, an outside MCP client or the `uru` command line, and also an
   Agent run, a workflow, a schedule, an event or a Gem. It acts as the user
   who owns the run, with that user's rights.
-- The release switch `gem_molds` must be on.
+- The built-in Molds need no switch. Your own Molds and the Molds of other
+  people need the switch `gem_molds`, which is off in Production today: a call
+  then answers `gem_molds_not_available`. To make a Gem like one you have, use
+  [Copy a Gem](#copy-a-gem).
 
 ## Make one Gem from a Mold
 
@@ -70,7 +73,7 @@ What the new Gem gets and does not get:
   the source Dataset. A Viewer with Allow copies
   must open each Dataset the Mold names. Else the Pour stops with
   `gem_copy_dataset_unknown` and asks them to get access. Who may pour
-  follows the Gem's Share list; there is no separate Mold approval. A Viewer
+  follows the Gem's share list; there is no separate Mold approval. A Viewer
   with Allow copies sees, pours and gets updates only from the Mold Versions
   made from the Version their Share serves.
 - A held or recalled Mold Version makes nothing. When its pinned files are
@@ -194,7 +197,15 @@ Uru ships four bases, listed in `builtInMolds`, each with its blanks in
   Dataset (Name, Status, Owner, Notes), already named in `uru.json` and
   `src/team.server.ts`, answered as `datasetId`. It has its own sign-in page.
   Save a Version and Publish it, then invite the team and give Admin on the
-  Gem's Users tab.
+  Gem's Users tab. Where `gem_template` is on, `full_app` starts from the
+  [Gem template](../SKILL.md#start-a-full-app-from-the-template) instead: a
+  sign-in, the same three roles, and one list that Members add to, Leads
+  change and Admins remove from, in a workspace table of its own and with no
+  Dataset.
+- `client_portal`, only where `gem_template` is on: the client portal of the
+  Gem template. Each client is a role and sees only its own requests and
+  files. Staff and Admin see all. It has workspace tables of its own and no
+  Dataset.
 
 `gem_control_plane op=pour_built_in built_in_mold=<id> path=<Name>.gem` (CLI:
 `uru gems pour --built-in <id> --path <Name>.gem`) makes one private, Not
@@ -333,6 +344,26 @@ Datasets with the same columns and access that the copy may use instead.
 - Each Dataset gets a new empty Dataset with the same columns, unless
   `datasets` maps it to a matching one (`mode: "existing"`). A Dataset id that
   Uru does not know, or that the user cannot open, stops the copy.
+- When `copy_plan` answers entries in `tables`, the copy gets its own empty
+  table for each one, named `<table>_<first 12 hex of the copy's id>`. Its code
+  keeps the declared name, and its first Publish makes the tables and, in the
+  same workspace, copies the row rules of the source Gem. To use the source's
+  rows instead, send `tables: [{"name": "<table>", "mode": "shared"}]` to
+  `copy` in `gem_control_plane`; the entry must say `canShare`, and each table
+  in its `sharesWith` must be shared too. An edit or a delete in the copy then changes the
+  source's rows, so share only when the person asked for it. A table that the
+  code uses and `tables` does not list stays the shared workspace table.
+- When `copy_plan` answers no `tables` for a Gem that has them, each table that
+  uru.json lists in `tables` is found by its name. In the
+  same workspace the copy uses the source Gem's live tables. It sees no rows
+  until a row rule names the copy (its first Publish can ask for one). After
+  that, a write or a delete in the copy changes the source's rows. `copy_plan`
+  lists these tables in `sharedTables`: tell the person before you copy. A
+  table that the code uses and `tables` does not list is the same shared
+  table too, and is not in `sharedTables`. In another
+  workspace the copy uses a table that already has that name there, else its
+  first Publish makes a new empty one. When the person wants separate data in
+  one workspace, make a Mold and pour it: each Pour gets its own empty tables.
 - `target_workspace_id` must be a workspace of the same Org where the user
   may make Gems. A Gem that binds Agents or Library files can be copied only
   inside its own workspace for now.

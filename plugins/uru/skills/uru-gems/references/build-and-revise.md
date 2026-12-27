@@ -10,7 +10,7 @@
 
 1. Search the Library before you create a Gem.
 2. Inspect an existing Gem before a change.
-3. After the person approves your plan, create the Gem with
+3. After the person approves your plan, or said to just build it, create the Gem with
    `gem_control_plane` and `op="init"`, passing the whole starting source tree
    in `files`. `init` takes the smallest complete tree in
    one call; it does not need a separate write pass. If `files` carries no
@@ -67,27 +67,20 @@
    changes nothing.
 5. Check the behavior. Use [browser checks](browser-checks.md); an
    HTTP success alone does not prove that a JavaScript Gem renders.
-6. Share the Gem once with `library_collab` and `op="share_create"`, naming the
-    Gem by its Library `path`. A viewer Share (the default `kind`) lets people
-    open it: name `people` to give each person their own URL, or leave it out
-    for one anyone URL. `audience={"organization":true}` or
-    `audience={"workspace_ids":[…]}` lets members sign in to open it instead.
-    A new viewer Share follows the Gem. The first such Share is the first
-    publish: it saves Current, serves that Version, and Uru makes the
-    Release it needs. Step 6 happens once. A later Share that follows the
-    Gem starts on the published Version. Pass
-    `version={"mode":"pinned","version_id":"<uuid>"}` to pin it instead.
-    One person has one access per Gem: share with them again to change it, and
-    they keep their URL. `op="share_update"` changes a Share for every person
-    it names. An editor Share (`kind="editor"`, `people` required) lets each
-    person sign in and change the Gem from their Library. It has no URL. An
-    editor uses every connection, Dataset and secret the Gem holds, as the
-    person who put it in. An editor's saved Version reaches people only when the
-    owner or an editor publishes it. Read [Shares](shares-and-links.md#shares)
-    first. Include an `idempotency_key` with `share_create`. A write that answers
-    `gem_share_route_pending` is saved; retry it with the same key. A move to
-    a new Release that answers `gem_release_address_pending` changed nothing;
-    retry it with the same key after a few seconds.
+6. Share the Gem once: `library_collab op="gem_list_add"` with the Gem's Library
+    `path`, `role="viewer"`, `entries` (each `{"email"}`, `{"contact_id"}`,
+    `{"company_id"}`, `{"workspace_id"}` or `{"organization":true}`) and an
+    `idempotency_key`. Everyone on the list opens the Gem's one address. The
+    first Viewer who follows the Gem is the first publish: it saves Current,
+    serves that Version, and Uru makes the Release it needs. Step 6 happens
+    once. A later row opens the published Version; `version_id` keeps a row on
+    one Version. To open the Gem to anyone who has the address, use
+    `op="gem_list_general_access"`, after the person's clear yes. An Editor
+    (`role="editor"`) signs in and changes the Gem from their Library. An Editor
+    uses every connection, Dataset and secret the Gem holds, as the person who
+    put it in, and can publish. Read [Shares](shares-and-links.md#shares) first.
+    A write that answers `gem_share_route_pending` is saved; retry it with the
+    same key.
 7. Verify the published result.
 8. For each later change that people must see, publish: `gem_control_plane` with
    `op=version_publish` and the Gem's `path`, after a save or with `path` and

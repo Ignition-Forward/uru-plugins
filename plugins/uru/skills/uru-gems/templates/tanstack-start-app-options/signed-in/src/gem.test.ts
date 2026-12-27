@@ -18,7 +18,7 @@ describe('Gem server code', () => {
         gem.signOut();
         await expect(gem.serverContext().datasets.queryRows(TEAM_DATASET_ID, { limit: 1, offset: 0 })).rejects.toThrow();
         expect(uruJson).toMatchObject({
-            auth: { providers: ['email_code', 'uru_account'], signInPath: '/sign-in', publicPaths: ['/sign-in'] },
+            auth: { providers: ['email_code', 'uru_account'], signInPath: '/sign-in', publicPaths: ['/sign-in'], signInFiles: ['/assets/sign-in/*'] },
         });
     });
 });

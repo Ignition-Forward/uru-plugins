@@ -49,7 +49,10 @@ rows and 1 MiB. It saves every row or none: a bad file names the column or
 property and the type it needs, and the Dataset stays as it was. Use
 `dataset_export` to get the Dataset as one CSV or JSON file
 (`uru datasets export <dataset-id> --out <path>`). Both need the release
-switch `dataset_file_tools`. Read the file rules in
+switch `dataset_file_tools`. For a table that a Gem made, both also
+need `dataset_table_files`. There an import fills no relation, person, file or
+multi-select column, an empty cell saves as empty, and the same file sent again
+within 24 hours adds nothing. Read the file rules in
 [the contracts](references/contracts.md).
 
 ## Query rules
@@ -144,7 +147,7 @@ Datasets. No SQL text is sent to them.
   Then run `op: apply_change` with the same values. At an asking level that
   asks before writes, both calls ask the person. If the answer is
   `workspace_tables_version_moved`, list again.
-- Where the `datasets_only` switch is on, the owner of a table changes it. A
+- The owner of a table changes it. A
   change that can break a live Gem stops with
   `workspace_table_change_breaks_gems`. Tell the owner the Gems that
   `check_change` names in `breaks_gems`; only the owner can make that change
@@ -152,22 +155,29 @@ Datasets. No SQL text is sent to them.
   see, and `restore_field` brings back a deleted column with its values.
 - A table in the list with a `libraryDatasetId` has a Library Dataset. Share
   that Library item to share the table: `access` `view` reads rows, `edit` also
-  writes rows and changes columns, and `owner` does everything. When
-  `dataset_get` answers `gem_table: true`, use its Dataset id and send
-  `gem_table: true` with each call: `dataset_get` then gives the fields and the
+  writes rows and changes columns, and `owner` does everything. Use
+  its Dataset id with the Dataset tools: `dataset_get` gives the fields and the
   row count, `dataset_query` reads, searches and counts rows, and `dataset_rows`
   adds, changes or deletes at most 100 rows in one call. The rules for
-  `workspace_tables` apply to these calls, and a write can ask for approval. Use `workspace_tables` with the
-  `tableName` for columns, row history and restore, and for every call when a
-  Dataset tool answers `dataset_is_table`.
+  `workspace_tables` apply to these calls, and a write can ask for approval. Where `how_to_use` in the
+  `dataset_get` answer says so, the Dataset tools do the rest too.
+  `dataset_manage` `op: update` changes columns: send only the properties to
+  add or change, and name the ones to delete in `remove_properties`. A
+  left-out column stays. `dataset_history` with `row_id` lists the changes of
+  one row, and `dataset_rows` `op: restore` brings deleted rows back, or with an
+  `entry_id` sets back the fields that this change of one row changed. The
+  column changes of one call are saved together or not at all. The answer
+  `dataset_table_partly_saved` names the rows that a restore brought back
+  before it stopped. Use
+  `workspace_tables` with the `tableName` when a Dataset tool answers
+  `dataset_is_table`.
 - `set_row_rule` lets one Gem reach only the rows its rule allows: `all_rows`,
   `own_rows` with a `column`, or `field_matches` with a `column` and
   `viewerAttribute` `user_id` or `email`. A table with no rule gives a Gem no
   rows. A Gem's live table updates follow the same rule: with the release
   switch `gem_table_live_rows`, a viewer hears only of changes to rows the
   rule shows them (now or just before the change).
-  `remove_row_rule` takes a rule away. Where the `gem_table_rules_v2`
-  switch is on, `set_named_row_rule` adds a named rule (who: `member`, `gem`,
+  `remove_row_rule` takes a rule away. `set_named_row_rule` adds a named rule (who: `member`, `gem`,
   `app_user`, `share_recipient`, `link_visitor`; optional Gem `roles`;
   `actions` of `read`, `insert`, `update`, `delete`; `match` of `all_rows`,
   `{all: [...]}` or `{any: [...]}` conditions) and `remove_named_row_rule`
@@ -243,7 +253,7 @@ Datasets. No SQL text is sent to them.
 - `op: list` gives each rule in plain words (`words`). Show the person those
   words, not the rule fields.
 - A Gem's page reads and writes tables with `window.uru.tables`, also in a
-  browser-only Gem (release switch `gem_tables_browser`). Uru reads the
+  browser-only Gem. Uru reads the
   viewer from the session and the row rules decide the rows; page code cannot
   widen them. `window.uru.tables.live` follows one table from the page, with
   notices of only the viewer's own changed rows. See the `uru-gems` skill,

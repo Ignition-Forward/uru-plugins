@@ -318,7 +318,8 @@ Choose the smallest runtime that meets the need:
   `servingMode` `top_level_app` already runs its server functions and request
   handlers, on the fast Worker path.
 - Do not set `runtimeIntent.server = "required"` to get server code. It moves
-  the Gem to its own server, which starts slower and refuses `outboundHosts`.
+  the Gem to its own server, which starts slower and, where Uru has not turned
+  this on, refuses `outboundHosts`.
   Set it only when the build says that the server code cannot run on the
   Worker path, and ship the server bundle in the same Version. `websockets` and
   `nativeDependencies` parse, but no runtime serves either: the build refuses
@@ -379,7 +380,10 @@ the Version.
   `@uru-intelligence/app/testing` (SDK 3.0.0 or later). It reads the Gem's
   `uru.json`, serves the viewer, people, storage and the bound Datasets in
   memory, and refuses each call that the signed-in role may not make with
-  `role_refused`, as Uru does. `gem.signIn({ role: 'lead' })` changes the
+  `role_refused`, as Uru does. From SDK 3.2.0 it also serves workspace
+  tables: `gem.tables.define`, `allow`, `add` and `rows` set up and read
+  them, and `uru.tables` calls follow the row rules that you set there.
+  `gem.signIn({ role: 'lead' })` changes the
   role; a role that `uru.json` does not declare throws. The
   [signed-in option](../templates/tanstack-start-app-options/signed-in/src/team.test.ts)
   has an example, and the base starter's `src/gem.test.ts` is the
@@ -390,13 +394,14 @@ the Version.
 
 ## SDK and named storage
 
-The hosted starter pins `@uru-intelligence/app` 3.1.0. Version 2.3.0 adds
+The hosted starter pins `@uru-intelligence/app` 3.2.0. Version 2.3.0 adds
 `app.storage` and `createUruServerContext(env).storage`. Version 2.4.0 adds
 the shared scope and 1000-byte keys. Version 3.0.0 adds
 `@uru-intelligence/app/testing`. Version 3.0.1 makes `uru(...)` from
 `@uru-intelligence/app/ai` answer on a Gem page. Version 3.1.0 adds page
 parts: `UruPart`, the parts that `UruProvider` reports, and
-`startUruParts(deploymentId)` from `@uru-intelligence/app/parts`. Read
+`startUruParts(deploymentId)` from `@uru-intelligence/app/parts`. Version
+3.2.0 adds workspace tables to `createFakeGem`. Read
 [Executor operations](executor.md#store-named-json-values) for the storage
 calls, the personal and shared scopes, the storage limit of the Gem, and
 uncertain-write handling.
@@ -451,8 +456,7 @@ itself and checks the caller on every request:
 ## Outside Postgres database
 
 Never put an outside database password in a Gem secret, and never connect to a
-database from Gem code. Where the release switch `gem_outside_postgres` is on,
-the person connects one read-only outside Postgres database (versions 14 to 18)
+database from Gem code. The person connects one read-only outside Postgres database (versions 14 to 18)
 to the Gem. Uru keeps the password in its secret store and reads through the
 backend.
 

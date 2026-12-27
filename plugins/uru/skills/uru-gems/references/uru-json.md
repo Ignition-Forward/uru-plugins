@@ -44,8 +44,9 @@ or fallback spellings. The accepted root keys are exactly
 `schema`, `schemaVersion`, `name`, `description`, `framework`, `entry`,
 `appLibraryVersion`, `dependencies`, `servingMode`, `viewer`, `runtimeIntent`,
 `bindings`, `capabilities`, `dataset_mutation_allowed`, `storage`,
-`fileOutputs`, `roles`, `notices`, `visitorNotices`, `desktop`,
-`workspaceTables`, `tables`, `tableSteps`, `auth`, `limits`, and `outboundHosts`:
+`openLinkUploads`, `fileOutputs`, `roles`, `notices`, `visitorNotices`, `desktop`,
+`devices`, `workspaceTables`, `tables`, `tableSteps`, `auth`, `limits`, and
+`outboundHosts`:
 
 ```json
 {
@@ -130,10 +131,12 @@ The remaining accepted root fields are operational/display inputs:
     serverful requirement is a blocking error, not a warning.
   - A Gem that builds ready leaves the fast static/Worker path and is routed to
     the serverful provider. Its server code can reach the platform hosts
-    only. **A serverful Gem that declares `outboundHosts` is refused at
-    deploy** (`fly_declared_egress_proxy_pending`) until the serverful
-    egress proxy is updated in each environment. Call an outside service
-    through a connector, or keep the Gem on the Worker path.
+    and, where Uru has this turned on, the https hosts in `outboundHosts`.
+    **Where it is not on, the deploy of a serverful Gem that declares
+    `outboundHosts` is refused** (`fly_declared_egress_proxy_pending`). A listed
+    `example.com` stays closed for such a Gem. Where it is refused,
+    call the outside service through a connector, or keep the Gem on the
+    Worker path.
 
   **Only `server: "required"` and `backgroundProcess: true` are served today.**
   The platform keeps one runtime-capability support table. `websockets` and
@@ -170,8 +173,9 @@ The remaining accepted root fields are operational/display inputs:
     request header or body to the declared host. Never return it in a
     response, put it in a URL, or log it: a Gem scan flags a secret read in
     browser code as critical.
-  - **Each call is logged** with the host, method, status and sizes. The path,
-    query, headers and bodies are never logged.
+  - **Each call is logged** with the host, method, status and sizes. For a Gem
+    with its own server, the log has the host and the connection result, not
+    the method or status. The path, query, headers and bodies are never logged.
   - **Not inside a table batch.** `tables.batch` takes a list of steps and
     runs them in one transaction on the platform; no Gem code runs inside it.
     Call the outside host before the batch or after it, never with a step
@@ -379,9 +383,7 @@ The remaining accepted root fields are operational/display inputs:
   `uru.connections.remove(role)` do the same without the button. Never build
   a connect screen in Gem code. A visitor with no Uru account gets
   `uru_account_required`: offer Continue with Uru first. A change of
-  `account` makes a new Version. Viewer roles stay
-  off until the release switch `gem_viewer_account_slots` is on: until then
-  the build refuses `"viewer"`. A viewer role works for a Marketplace app,
+  `account` makes a new Version. A viewer role works for a Marketplace app,
   a connector hosted by Uru or a custom connector, with the same rule and
   errors. For the last two (MCP), `integration` is its integration key (`managed_mcp_<slug>` or
   `external_mcp_endpoint_<digest>`), and each operation is the exact MCP
@@ -455,6 +457,15 @@ The remaining accepted root fields are operational/display inputs:
   up to five letters or digits; Uru Desktop adds Command, Option and Shift,
   and `onShortcut(id)` reports a press. A right that is not declared, or not
   allowed, answers `right_not_allowed`.
+- `devices` is optional: a list of `"microphone"` and `"camera"`, each once.
+  It names what this Version may ask a visitor for; any other value stops the
+  build. Page code uses the browser's own
+  `navigator.mediaDevices.getUserMedia(...)`, from a button, and handles a
+  refusal. The browser asks each visitor and shows when a device is in use.
+  It works only on the Gem's own address, not in the chat preview, the
+  Library, a Share page or a Mac app window, so show a link or a file upload
+  there. A Gem that runs only through the Uru page cannot use it. Name a
+  device only when the Gem needs it. Uru is turning this on by workspace.
 - `workspaceTables` is optional: `"read"` or `"write"`. It lets this Version
   read, or read and change, the workspace's tables from server code with
   `uru.tables` (`@uru-intelligence/app` 2.6.0 or later). See
@@ -464,7 +475,7 @@ The remaining accepted root fields are operational/display inputs:
   each field has a `type` (one `title` field per table) and may have `name`,
   `required`, `options` and `target`. A table may also have `indexes`: a list
   of `{ "fields": [...], "unique": true }` for the fields its pages filter or
-  sort by. Uru adds what is missing when the
+  sort by, and `rules`: who may see and change which rows. Uru adds what is missing when the
   Version is published, never when it is saved or previewed. See
   [Declare tables in uru.json](tables.md#declare-tables-in-urujson).
 - `tableSteps` is optional and needs `tables`: a list of at most 50 steps

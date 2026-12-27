@@ -1,8 +1,44 @@
 ## Contents
 
+- [Check a page with one call](#check-a-page-with-one-call)
 - [Behavior checks](#behavior-checks)
 - [Choose the address for a saved Version](#choose-the-address-for-a-saved-version)
 - [Verifying a Gem you cannot see](#verifying-a-gem-you-cannot-see)
+
+## Check a page with one call
+
+After each saved Version, and before you publish or say that a page works:
+
+```json
+{ "op": "page_check", "path": "library/Apps/Orders.gem", "version_id": "<version.id>",
+  "page_path": "/orders", "role": "clerk",
+  "steps": [{ "click": "New order" }, { "fill": "Customer", "value": "Ada" }, { "click": "Save" }] }
+```
+
+Uru opens the page in its own browser at a desktop size and a phone size.
+In Executor, use `gems.page_check`; in the CLI,
+`uru gems versions check <version> --page /orders --role clerk`.
+Only `version_id` is required. `page_path` is `/` when you leave it out.
+
+- `status: "preparing"`: send the same call again in a few seconds.
+- `problems` is the list to fix. An empty list means that nothing broke, not
+  that the page is right. Read `views[].text` and open `views[].picture_url`.
+- `role` opens the page as you, with that role of `uru.json`. Check each role
+  on a page that it must not see too: the text shows what it can read.
+- `steps` run at the desktop size only, so a save runs once. The phone
+  picture shows the page as it opens. A step can change the test data that
+  all previews of the Gem share, never live data.
+- A check sends no email, calls no connected app and no AI, starts no job,
+  and changes no stored value, file or person. A write with Dataset SQL is
+  refused too. `not_run_in_a_check` lists each refused call that the page saw.
+  If your server code catches the error, the call is not in the list.
+- Code that calls another service with its own secret does run. Do not click
+  such a button in a check.
+- `other_sites_not_opened` lists other sites that the page asks for. The
+  check does not open them, so a map or a font from there is missing in the
+  picture.
+
+When the call answers `gem_page_check_off`, use the steps below.
 
 ## Behavior checks
 
@@ -23,7 +59,10 @@ Check behavior, not only build success.
 ## Choose the address for a saved Version
 
 Use `draft_preview` only in the Uru chat that holds the draft. Outside
-that chat, use a saved Version. Keep the same Gem ID throughout.
+that chat, use a saved Version. When the answer has `live_preview`, a
+running copy of the Gem follows each save, and the Gem page can show it
+beside the chat. Open its `url` to check the newest save. It is null until
+the state is ready. Read its `log` when the page is wrong. Keep the same Gem ID throughout.
 
 1. If you already have the saved `version.id`, skip the save. To save
    Current, call `version_save` without files. Set `source_revision_id`
@@ -45,7 +84,9 @@ When `version_preview` is ready, keep both addresses private.
 - For a direct page check, `preview_url` (`previewUrl` in the CLI) opens the
   Gem host. Its signed link lasts about two minutes. Request a new preview
   for the same Version if it expires. This address can lack the Uru frame
-  that provides `window.uru`.
+  that provides `window.uru`. It opens with no person signed in. When a
+  page there answers a server error, a browser shows a page of Uru with the
+  same status. Read the error of the Gem in its runtime logs.
 
 ## Verifying a Gem you cannot see
 

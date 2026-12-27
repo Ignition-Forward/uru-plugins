@@ -9,6 +9,8 @@ them is refused. Read this before you write or check a patch.
 - [Trigger slots](#trigger-slots)
 - [Agent step](#agent-step)
 - [Human Approval, Decision and the other steps](#human-approval-decision-and-the-other-steps)
+- [Run a step once for each item](#run-a-step-once-for-each-item)
+- [Gem job and Tool steps](#gem-job-and-tool-steps)
 - [Use data from an earlier step](#use-data-from-an-earlier-step)
 - [Named answers of a step](#named-answers-of-a-step)
 - [Patch ops](#patch-ops)
@@ -18,22 +20,29 @@ them is refused. Read this before you write or check a patch.
 ## The graph
 
 A workflow is a directed graph of `nodes` and `edges`. A patch
-may add exactly eight node types and no others: `trigger`, `agent`,
-`human_approval`, `decision`, `conditional`, `loop`, `parallel` and `merge`.
-`tool`, `action`, `start`, `end` and `code` are not node types: an Agent step
-runs the tools, and there is no step of their own for them.
+may add exactly six node types and no others: `trigger`, `agent`, `gem_job`,
+`tool`, `human_approval` and `decision`.
 
 - An edge never points into a trigger. Keep the graph readable, with no cycle
   and no edge from a step to itself.
 - An edge that leaves a Decision has a `sourceHandle`: the id of one of its
-  branches. From a Condition it is `true` or `false`. From a Human Approval it
-  is `approved` or `rejected`.
+  branches. From a Human Approval it is `approved` or `rejected`. From a Gem
+  job step or a Tool step it is `success` or `failed`.
 - Edges set the order of the steps. They do not carry data.
-- A step has one incoming edge at most, except the Merge of a Parallel, which
-  has one from each branch step. After a Decision, a Condition or a
-  Human Approval, each branch keeps its own steps to the end: branches cannot
-  meet again at one step or at a Merge. An Agent step has one outgoing edge at
-  most. A graph that breaks these rules can save, but it cannot run.
+- Several edges that leave one step, or one `sourceHandle` of a step, start
+  those steps at the same time.
+- A step with several edges into it waits until every step before it ended. It
+  runs when at least one of them ran. So a step after three steps waits for all
+  three, and a step after two branches of a Decision runs after the branch that
+  was taken. A reference to a step that did not run is empty text.
+- When one step fails, Uru stops the steps that run beside it, and the run
+  fails.
+- A Human Approval is asked when no other step can run, and no step runs while
+  it waits.
+- Connect every step to the trigger or to another step.
+- A workflow that still holds a `conditional`, `loop`, `parallel` or `merge`
+  step cannot run or be saved. Replace them all and connect their neighbours in
+  one patch: a Decision, `data.each_item`, or edges to the steps themselves.
 
 ## Trigger slots
 
@@ -63,6 +72,7 @@ the event supports.
 | Agent | `data.config.persona_id`: one at most | `set_persona` |
 | Tools | `data.tool_rules`: `{ "mode": "all" \| "except" \| "only", "picks": [ … ] }` | `set_tool_rules` |
 | Which account of an app | `data.tool_accounts` | `set_step_account` |
+| Once for each item in a list | `data.each_item` | `update_node` |
 | Limits | `data.limits`: `timeoutSeconds`, `disallowWriteActions`, `maxToolCalls` | `set_step_limits` |
 
 - Each fact has one key, the key in this table. A patch that sends another key
@@ -99,9 +109,6 @@ takes it when nothing else matches.
   reference to an earlier step. `customPrompt` holds the instructions. The
   `description` of each branch tells the AI when to take it.
 
-**Condition**: `data.conditions` and `data.combineOperation`, with the same
-conditions as a Decision.
-
 A condition is `{ "field": "{{nodes.NODE_ID.output.FIELD}}", "operator", "dataType",
 "value" }`:
 
@@ -116,18 +123,74 @@ A condition is `{ "field": "{{nodes.NODE_ID.output.FIELD}}", "operator", "dataTy
 
 An operator that is not in the row of its `dataType` never matches.
 
-**Loop**: `data.bodyNodeIds` (the Agent steps it repeats) and
-`data.maxIterations`, a whole number from 1 to 1000. Both are required.
-`data.arrayPath` is a reference to a list from an earlier step. It only sets how
-many times the loop runs, once for each item. The steps do not receive the
-current item, so the task must say how to find the next one.
+## Run a step once for each item
 
-**Parallel**: `data.nodeIds` names the Agent step of each branch, one step each.
-Pair it with one **Merge**: draw an edge from each branch step to the Merge, and
-none from the Parallel to the Merge. A workflow can hold one Parallel and one
-Merge. Steps can come before the Parallel and after the Merge. A second step
-inside a branch fails the run. A step after the Merge can read each branch the
-Merge waits for, and the joined result as `{{nodes.MERGE_ID.output.merged}}`.
+`data.each_item` on an Agent step runs the step once for each item of a list:
+
+`{ "list": "{{nodes.NODE_ID.output.clients}}", "at_once": 5, "max_items": 50,
+"on_failure": "carry_on" }`
+
+- `list` is one reference to an earlier step's answer. Declare that answer in
+  the earlier step's `data.outputs` with type `json`, and ask for a list in its
+  task. Only `list` is required.
+- `at_once` is how many items run together, from 1 to 10. `max_items` is the
+  most items of the list that run, from 1 to 200; the rest are left out.
+- `on_failure` is `carry_on` (the other items still run) or `stop` (the run
+  fails at the first item that fails). When every item fails, the run fails.
+- In the task, `{{nodes.item.output}}` is the item that this turn works on, and
+  `{{nodes.item.output.FIELD}}` is one field of it. When the task does not name
+  the item, Uru puts it below the task.
+- A later step gets every answer in list order. `{{nodes.NODE_ID.output.FIELD}}`
+  is a list of `{ "item", "FIELD" }`, and an item that failed is
+  `{ "item", "error" }`. A step with no declared answers gives a list of
+  `{ "item", "answer" }` as `{{nodes.NODE_ID.output}}`.
+- An empty list runs nothing, and the workflow goes on.
+- Each item is one AI turn and uses AI credit. Say so for a long list.
+- `"each_item": null` makes the step run once again. A trigger set to Many
+  cannot start a workflow with such a step.
+
+## Gem job and Tool steps
+
+These two steps run with no Agent and no AI. Use a Gem job step (`gem_job`) to
+start one job of a published Gem. Use a Tool step (`tool`) for one action of one
+connected app when each value is typed or comes from an earlier step. When
+something must be read, judged or written, use an Agent step.
+
+Not every workspace has these steps yet. If the patch is refused because they
+are not available, use an Agent step.
+
+| Step | Where it is | Value |
+| --- | --- | --- |
+| Gem job | `data.config` | `{ "gem_id", "job", "input": { … }, "wait": true, "wait_seconds": 3600 }` |
+| Tool | `data.tool_rules` | `{ "mode": "only", "picks": [ { "namespace": "gmail", "subtools": [ "GMAIL_SEND_EMAIL" ] } ] }`: exactly one action |
+| Tool | `data.config` | `{ "arguments": { … } }` |
+
+- Find a Gem's jobs and their input with `api_describe` of `gem_query`. Find an
+  action's arguments in its tool schema.
+- Name the account of a Tool step in the same patch, after its `add_node`:
+  `set_step_account` `{ "node_id", "app": "gmail", "account": "Gmail - work" }`.
+  `data` cannot carry a connection id. A wrong `app` or name is refused with
+  the ones to pick from.
+- Give each step a `data.name`. Put them in the main line or after a Decision
+  or a Human Approval.
+- A value can be a reference. A value that is only one reference keeps its
+  type, such as a list or a number.
+- `wait_seconds` is 86400 at most. With `"wait": false` the workflow goes on
+  when the job has started, and no later step can read its result.
+- `connect` from one of these steps needs a `sourceHandle`: `success` or `failed`.
+- The result of an app that runs over MCP has its fields in `structuredContent`:
+  `{{nodes.NODE_ID.output.result.structuredContent.notes.0}}`. Run the step once
+  and read `controlSteps` to see the real fields.
+- Later steps read `{{nodes.NODE_ID.output.result}}`. On the `failed` path they
+  read `{{nodes.NODE_ID.output.error}}`. With no edge from `failed`, a failure
+  stops the run and shows its reason.
+- A result above 64 KB fails the step. Then the job must save its data in a
+  Dataset or a file and return a short answer.
+- The step shows no approval card. Put a Human Approval step before an action
+  that a person must check first.
+- You can add these steps and change their values. Only a person can change the
+  action or the account of a Tool step that is there, or remove it: ask them to
+  do it in the workflow builder.
 
 ## Use data from an earlier step
 
@@ -139,8 +202,7 @@ with the step's own id and the field name.
 - `{{nodes.trigger.output}}` is what started the run, whichever trigger it was.
 
 A reference must name a step that runs before this one, and a field that this
-step declares, or `output`. A wrong reference fails the step in a run. In a Condition it does not
-fail: the value is empty, and the run usually takes `false`.
+step declares, or `output`. A wrong reference fails the step in a run.
 
 ## Named answers of a step
 
@@ -148,7 +210,7 @@ An Agent step can declare its answers in `data.outputs`, with `add_node` or
 `update_node`: `{ "name", "type": "string" | "number" | "boolean" | "json",
 "description" }`. The step then ends its answer with those fields, and Uru
 checks them. A missing or wrong field fails the step with a sentence that
-names it. Declare a field when a Decision, a Condition or a later step reads
+names it. Declare a field when a Decision or a later step reads
 one exact value.
 
 ## Patch ops
@@ -201,7 +263,7 @@ label, a folder or a Dataset.
 ## Check a patch before you apply it
 
 - It is for the workflow you mean, with the `base_version` you read.
-- Every node type is one of the eight.
+- Every node type is one of the ten.
 - `data.triggers` still holds the triggers that were there.
 - Every new Agent step has a task or a skill, and one Agent at most.
 - Every id came from a tool answer.

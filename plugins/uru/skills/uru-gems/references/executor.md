@@ -116,10 +116,10 @@ refused with 429 `gem_tool_call_limit_reached` before it starts; wait
 `retry_after_seconds`, then send the same call again. The spend cap of a Gem
 tool is the Gem's own AI budget.
 
-Where the release switch `gem_tools_in_search` is on, the Gem owner and its
-editors do not offer a task to use it: each task of the current Release of
-each Gem they own or edit shows in their own tool search in the Gem's
-workspace as soon as the Release is ready. Search for it inside `execute`.
+The Gem owner and its editors do not offer a task to use it: each task of the
+current Release of each Gem they own or edit shows in their own tool search in
+the Gem's workspace as soon as the Release is ready. Search for it inside
+`execute`.
 It goes away when the Gem goes to the Trash or has no live Release, when the
 person loses edit access or becomes a workspace Viewer, or when an admin
 turns Gem tools off in that workspace. It never shows in another workspace.

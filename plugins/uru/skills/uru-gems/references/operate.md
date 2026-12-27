@@ -67,12 +67,12 @@ to check the status page; Uru owns the fix.
 
 A workspace Owner or Admin can make three Gem changes wait for approval:
 opening a Gem to anyone with the link, adding a person outside the
-workspace to a Share, and putting a new connected account into a Gem. A
+workspace to the share list, and putting a new connected account into a Gem. A
 write that waits is refused with 403 `gem_admin_approval_required` and
 changes nothing. The answer lists what waits (`needs`) and up to five Owners
 and Admins who may approve (`approvers`). Tell the person what waits and who
 can approve it, then do the same write again after the approval. Do not
-work around the rule with another Share or account. The `uru-workspace-admin`
+work around the rule with another person or account. The `uru-workspace-admin`
 skill has the admin side.
 
 ## Agents that change live data
@@ -296,9 +296,16 @@ An off capability remains listed and bound, but runtime dispatch refuses it.
 
 `runtime_stop`, `runtime_start`, and `runtime_restart` control the machine for
 a serverful Gem. Stop wakes the machine on the next visitor request. Restart
-drops in-flight requests. To keep a Gem offline, revoke its Shares.
+drops in-flight requests. To keep a Gem offline, set General access to
+`restricted` and pause or remove its Viewer rows.
 
 ## Uru Analytics: visits, events, and speed
+
+Uru Analytics is not released in Production today (switch `gem_analytics`). There,
+its reads and its turn-on answer 403 `gem_analytics_off`, and the Gem page has no
+Analytics tab. Do not offer it or add its code. To see who opened a Gem, read
+`sharing_query op="share_opens"`; for run totals and AI use, call `gems.analytics`
+with no `dataset`. Where it is on, this is how it works.
 
 Uru Analytics counts how people use a Gem: visitors, page views, bounce rate,
 time on page, referrers, countries, devices, custom events, and Speed Insights

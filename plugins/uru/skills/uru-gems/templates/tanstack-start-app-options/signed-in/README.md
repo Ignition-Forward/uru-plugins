@@ -21,6 +21,7 @@ sees the sign-in page and nothing else.
 | One role-filtered Dataset: a role that does not list it gets no rows | `uru.json` `bindings.datasets` and each role's `datasets` |
 | The viewer and their role, read on the server from the request's viewer proof | `src/team.functions.ts` `viewerUru()` |
 | The sign-in page, the one public path. Every other page load without a session goes to it | `uru.json` `auth`, `src/routes/sign-in.tsx` |
+| The files of the sign-in page, in a folder of their own, so the app's sign-in page is the first thing a signed-out person sees. Without `signInFiles` they meet Uru's email page first | `uru.json` `auth.signInFiles`, `signInFiles` in `vite.config.ts` |
 | Sign out, and leave the app | `UserButton` in `src/routes/index.tsx` |
 | What a page shows when it cannot load, such as after a sign-in ends | `src/page-error.tsx` |
 | A skeleton of each page, sent before its data is there | `HomeLoading`, `SettingsLoading` and `PeopleLoading` in `src/routes/`, parts in the starter's `src/skeleton.tsx` |
@@ -39,7 +40,8 @@ need them to keep its data safe. Gem code can narrow a role, never widen it.
 
 1. Copy `templates/tanstack-start-app/`, then copy this folder over it. The
    files here replace the starter's `uru.json`, `package.json`,
-   `src/routes/index.tsx` and `src/gem.test.ts`, and add the rest.
+   `vite.config.ts`, `src/routes/index.tsx` and `src/gem.test.ts`, and add the
+   rest.
 2. Make the team Dataset, or pick an existing one. Put its id in place of
    `REPLACE_WITH_TEAM_DATASET_ID` in `uru.json` (three places) and in
    `src/team.server.ts`. Save refuses the placeholder.
@@ -57,11 +59,21 @@ need them to keep its data safe. Gem code can narrow a role, never widen it.
    real viewer. `bun run dev` alone shows "Uru could not prove who is viewing",
    because only Uru says who the viewer is.
 6. Keep team data out of prerendered pages, such as the starter's `/report`,
-   and out of files in `public/`. Uru serves built files without the sign-in.
+   and out of files in `public/`: Uru can serve built files without the
+   sign-in. Keep it out of the sign-in page, `src/routes/__root.tsx` and the
+   styles too. The build puts the scripts of the sign-in page, all styles and
+   all fonts in `/assets/sign-in/`, and anyone can read that folder. It also
+   holds the address, the `loader`, the `head` and the loading view
+   (`pendingComponent`) of every page, because the router needs them at the
+   start. The component of another page stays outside it. Put each picture of
+   the sign-in page or the header, such as a logo, in `src/sign-in/`: a picture
+   from another folder does not load before the sign-in. If you move the
+   sign-in page, change `SIGN_IN_ROUTE` in `vite.config.ts` and `auth` in
+   `uru.json`.
 7. To show each person only their own rows, add a row rule to the Dataset
    binding (`gem_row_rules` `op="save"`, `kind="own_rows"`) with an owner
-   field. It needs the switch `gem_row_rules`, which was off in Production on
-   December 24, 2026. The roles still decide who may write.
+   field. It needs the switch `gem_row_rules`: `gem_query op="features"` says
+   if it is on. The roles still decide who may write.
 
-The option pins `@uru-intelligence/app` 3.1.0: the server viewer proof and
+The option pins `@uru-intelligence/app` 3.2.0: the server viewer proof and
 `people` need 2.5.0 or later.

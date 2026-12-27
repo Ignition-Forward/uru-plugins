@@ -97,8 +97,7 @@ them until an owner or Editor saves a Version and publishes it.
 
 `create` with `agent` (the Agent's item id or path, in this workspace) puts
 the Agent and each link that comes with it in a new Bundle and makes
-Version 1 live. Leave out `items`. It works while Save as Bundle is on for
-you; else it is refused with 422 `collection_invalid` ("Save as Bundle is not on for you yet.").
+Version 1 live. Leave out `items`.
 
 With `dry_run: true` nothing changes: the answer is `applied: false`,
 `goesIn` (each item with `kind`, `name` and `private`) and `staysOut` (each
@@ -146,8 +145,7 @@ you may change; `can.teams` lists the team ids). `settings_set` changes it:
   admin who can edit the Bundle and share it. A Bundle loads for teams or
   for the whole workspace, not both (409 `skill_level_or_team`).
 
-Both follow the owner's Bundle settings switch: while it is off they are
-refused with 422, as the Settings tab is. A Run's own token may change only
+A Run's own token may change only
 the caller's own `in_my_chats`: a team level or the whole workspace is
 refused with `needs_person`.
 

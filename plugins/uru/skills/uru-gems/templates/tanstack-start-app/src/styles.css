@@ -9,6 +9,14 @@
     --success: #34d399;
     --warning: #fbbf24;
     --danger: #f87171;
+    --uru-text: var(--text);
+    --uru-muted: var(--muted);
+    --uru-surface: #171c2e;
+    --uru-border: rgba(255, 255, 255, 0.16);
+    --uru-primary: #6d4aff;
+    --uru-primary-text: #ffffff;
+    --uru-danger: var(--danger);
+    --uru-focus: var(--accent-2);
     color-scheme: dark;
 }
 

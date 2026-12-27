@@ -40,6 +40,9 @@ Use the grouped names below only when your client offers those tools.
   with `favorites_only=true` (CLI: `uru library favorites`); add
   `resource_type=gem` for their favorite Gems, the list the phone menu shows
   under Work.
+- Use `library_fs op=cp` to copy a Workflow, Dataset or Agent. To make a
+  private copy of a whole Gem, use `gems.copy` (`gem_control_plane op=copy`).
+  Set `gem_id` to the visible path, such as `library/Plan.gem`. Omit `target_path`.
 - Use `library_upload` for generic or binary files.
 - Use `library_collab` for shares of every kind of item, Gems included, for
   what was shared with you (`received_place` adds it to a Library or takes
@@ -142,9 +145,11 @@ one.
 
 ## Sharing
 
-Every kind of Library item shares the same way: a file, folder, Dataset,
-skill, workflow, Agent, Bundle, or Gem. Inspect current access
-with `sharing_query op="item_shares"` before you widen it.
+A Gem has one share list: use `library_collab op="gem_list_add"`,
+`gem_list_change`, `gem_list_remove` and `gem_list_general_access`, and read it
+with `sharing_query op="gem_list"`. The rest of this section is for the other
+kinds: a file, folder, Dataset, skill, workflow, Agent, Bundle or rubric. Inspect
+current access with `sharing_query op="item_shares"` before you widen it.
 
 - Share with `library_collab op="share_create"`. `kind` is `viewer` (the
   default), `commenter` (a file, folder, or Dataset), or `editor`.
@@ -176,10 +181,10 @@ with `sharing_query op="item_shares"` before you widen it.
   link that holds them now. Outside the item's workspace you can change only
   the access you gave: a person who has access from someone else is refused
   (`share_forbidden`), and nothing is written.
-- To change one person's role, gate, Version, expiry, open notice or
+- To change one person's role, gate, expiry, open notice or
   download, call `share_create` for them again with the settings you want. A
-  setting you leave out takes the create default: an email code, the latest
-  Version, no end, notices off. They keep their link, their card and their
+  setting you leave out takes the create default: an email code, no end,
+  notices off. They keep their link, their card and their
   Home pin, and no email goes: their share changes in place when it names
   only them and the role stays, and otherwise their row moves onto the new
   share. Their other links end in the same step. To change only the role,
@@ -194,8 +199,8 @@ with `sharing_query op="item_shares"` before you widen it.
   `share_resend_email` sends one named person their email again.
 - A workspace API key may only name Viewers and Commenters. General access
   and Editors need a sign-in or a thread token, not a workspace key.
-- There is no share-as-copy. A Viewer makes a copy with the Library's own
-  copy when the owner allows it (`copy_requires_writer_permission`).
+- There is no share-as-copy. A Viewer can copy an item when the owner
+  allows it (`copy_requires_writer_permission`).
 
 A change that takes a live link from people who have it is refused with
 `share_link_off_confirmation_required`. Tell the person you work for who will

@@ -11,8 +11,7 @@
 
 - New Gem code stores and reads rows with `uru.tables` (see
   [workspace tables](tables.md#workspace-tables)), not with `uru.datasets`.
-  Two kinds of Gem need a release switch first; see
-  [where to keep new rows](#where-to-keep-new-rows).
+  Read [where to keep new rows](#where-to-keep-new-rows) first.
   A browser-only Gem calls `window.uru.tables` from its page, and Uru applies
   the row rules (see [tables from the Gem's page](tables.md#tables-from-the-gems-page)).
   The `uru.datasets` calls still work in existing Gems. Uru moves them to
@@ -34,6 +33,22 @@ gives its `state`, its exact `rows`, its `last_change`, `row_rules` and
 before a data restore. A `no_access` Dataset is one the person cannot read:
 ask its owner for access; do not bind another Dataset in its place.
 
+### Save related rows together
+
+Use one write for each Save action. If you send two requests, a rate limit
+can stop the second after the first has saved. For a case and its values,
+keep the values on the case row or send all the rows together.
+
+- For one existing Dataset, send all rows in one call. For example, use
+  `await window.uru.datasets.upsertRows(datasetId, rows, { idempotencyKey })`
+  in the browser. Use the same key and unchanged rows for a retry.
+- For related workspace tables, use [one table batch](tables.md#workspace-tables)
+  with one `batchKey`. Do not split the save if the batch is unavailable.
+
+Keep the inputs until the save succeeds. If Uru cannot confirm the save,
+show that the save is unconfirmed and check the saved rows. Wait for
+`retryAfterSeconds` if Uru gives a delay. Use a new key for a changed save.
+
 ### Where to keep new rows
 
 Decide by who opens the Gem, before you write data code:
@@ -41,15 +56,15 @@ Decide by who opens the Gem, before you write data code:
 | Who reads or writes the rows | Where to keep them |
 | --- | --- |
 | Gem server code or a job, for workspace members with full access | `uru.tables` |
-| A viewer with a Gem role, a person signed in to the Gem, a Share recipient or a Link visitor | `uru.tables` where `gem_tables_outside_viewers` is on, and `gem_table_rules_v2` too for people who are not members, because they need a named row rule. Else a bound Dataset |
-| The page of a Gem with no server code | `window.uru.tables` where `gem_tables_browser` is on, and the switches of the row above for those viewers. Else a bound Dataset |
+| A viewer with a Gem role, a person signed in to the Gem, a Share recipient or a Link visitor | `uru.tables`. People who are not members of the workspace need a named row rule |
+| The page of a Gem with no server code | `window.uru.tables`, with a named row rule for viewers who are not members |
 
-All three switches were on in Development and off in Production on
-December 24, 2026. A Gem that uses tables while a switch is off still builds
-and Publishes, and then its viewers get 403 `role_refused`, 404
-`gem_tables_browser_off` or no rows. So test one read before you build the
-rest of the app: add a row that the rule opens, and read it as such a viewer.
-No row, or any 403 or 404, means that tables do not work for that viewer yet.
+Test one read before you build the rest of the app: add a row that the rule
+opens, and read it as such a viewer. No row, or a 403, means that no row rule
+fits that viewer yet. To see which newer features are on in the workspace, call
+`gem_query op="features"` (CLI `uru gems features`): each entry has `on`, what it
+gives, and what to do while it is off. Where that read is not on yet, it answers
+`gem_features_read_off`: then use only what this guide names without a switch.
 
 For a bound Dataset, list it in each role that may read it when the Gem
 declares roles. On the page, a person signed in with the Gem's own sign-in
@@ -203,6 +218,27 @@ Uploads and `uru.storage` share one switch. Turning `storage` off with
 `capability_set_enabled` closes both. With `"notices": true`, `uru.notify` tells owners and editors ([notices](operate.md#notices)).
 
 Each file belongs to the signed-in person who uploaded it. `uploads.list({ cursor })` and `uploads.delete(uploadId)` reach only that person's files (and the Library copy). An email visitor has 100 MiB in one Gem; past it, a grant is refused with 413 `visitor_upload_quota_exceeded`, so offer the list.
+
+A file can belong to a table row instead, such as a document for a client. Send `row: { table, id }` in the
+body of `POST .../uploads`, and list with `GET .../uploads?table=<table>&row=<id>`.
+Whoever may read the row opens the file, and whoever may change the row adds or
+deletes it. Uru asks the row rules on every call, so a copied id or a person
+who lost the row gets 404. The person who sent the file has no extra right.
+The files stay closed after the row is deleted, but their bytes still count
+for the sender and for the Gem, so delete the files before the row. A table that
+holds a moved Dataset takes no row files. The caller must be signed in to
+the Gem, and only the Gem's page opens these files: Gem server code, jobs and
+`gems.visitor_files` do not. SDK 3.2.0 has no call for it yet.
+
+Where the release switch `gem_open_link_uploads` is on, a visitor of an open
+link who did not sign in can send a file too. Declare
+`"openLinkUploads": { "accept": [".pdf", "image/*"], "maxMb": 10, "maxFiles": 5 }`
+beside `"storage": true`: `accept` has the syntax of the HTML `accept`
+attribute, `maxMb` is 1 to 25, and `maxFiles` (1 to 20) counts for one visitor
+in 24 hours. Such a visitor only sends: a read, list or delete is 403
+`gem_open_upload_send_only`. Save the `uploadId` in a table. The Gem's owner and
+editors, signed in on a workspace Link, read it with `uploads.read(uploadId)`, and `gems.visitor_files` with no
+`visitor_email` lists these files. They fill at most half of the Gem's storage.
 
 To show or download a stored file later, read
 [reading back a file the user uploaded](authoring.md#reading-back-a-file-the-user-uploaded).

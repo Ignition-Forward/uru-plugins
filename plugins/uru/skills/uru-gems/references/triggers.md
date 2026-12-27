@@ -1,14 +1,16 @@
 # Schedules and triggers
 
 A Gem job can carry a `schedule`, a `data` trigger that starts it when a row
-changes in a bound Dataset, a `webhook` that an outside service calls, or a
-`button` trigger that a person starts from the Gem. This page covers all four.
+changes in a bound Dataset, a `person` trigger that starts it when a person
+joins the Gem, a `webhook` that an outside service calls, or a `button` trigger
+that a person starts from the Gem. This page covers all five.
 The job itself is in [jobs](jobs.md).
 
 ## Contents
 
 - [Scheduled jobs](#scheduled-jobs)
 - [Data triggers](#data-triggers)
+- [Join triggers](#join-triggers)
 - [Button triggers](#button-triggers)
 - [Webhooks](#webhooks)
 
@@ -24,6 +26,7 @@ Choose a Gem job or a workflow by the work:
 | Bounded work that belongs to one Gem: refresh its data, call a tool its binding declares, or run a handler from its source | A Gem job in `capabilities.jobs`. It ships with the Gem's Release and writes a run row that `runs_list` reads. |
 | That Gem work at set times | A Gem job with `schedule`. The schedule takes only `cron` and `timeZone`, and a Release creates it paused. |
 | That Gem work when a row in one of its Datasets is created, changed or deleted | A Gem job with `data`. Read [data triggers](#data-triggers). |
+| That Gem work when a person signs in to the Gem for the first time: a welcome, a starter row, a note to the team | A Gem job with `person`. Read [join triggers](#join-triggers). |
 | That Gem work when a person presses a button in the Gem, with the row and who pressed it | A Gem job with `button`. Read [button triggers](#button-triggers). |
 | That Gem work when an outside service sends a request: a payment, a form, a repository push | A Gem job with `webhook`. The job gets the full body. Read [webhooks](#webhooks). |
 | Work that starts from an event in a connected app, or a webhook that an agent must read and judge | A workflow. Its trigger slots are `schedule`, `webhook`, `app_event` and `platform_event`. |
@@ -253,8 +256,84 @@ Rules that keep a trigger safe:
   Use `where` or `fields` so that the job's own write does not match.
 - `events: ["dataset.row_created"]` and the other `dataset.row_*` names are
   refused. A row event needs one named Dataset, so use `data`.
-- Data triggers are off until the `gem_data_triggers` and `gem_run_guard`
-  switches are on for the workspace.
+
+## Join triggers
+
+A Gem job can start when a person finishes their first sign-in to the Gem.
+Use it to add the person's starter rows, send a welcome or tell the team. This
+works like a database trigger on the users table in Supabase or a
+`user.created` webhook in Clerk, except that the job runs after the sign-in and
+can never block it.
+
+```json
+"auth": { "providers": ["email_code", "google"] },
+"capabilities": {
+  "jobs": {
+    "welcome": {
+      "handler": { "module": "src/jobs.ts", "export": "welcome" },
+      "person": { "on": ["joined"] }
+    }
+  }
+}
+```
+
+- `person` takes only `{ "on": ["joined"] }`. The Gem must declare `auth`,
+  its own sign-in. A visitor of a Share or a member who opens the Gem in Uru
+  without that sign-in is not a join.
+- Only a job with a `handler` takes `person`. It may also have `schedule`,
+  `events`, `data` or `webhook`, but not `button`.
+- The first Publish leaves the rule paused. Read `gem_query`
+  `op="event_targets_list"`, find the rule with
+  `eventType: "gem_person.joined"`, and set it to `active` with
+  `gem_control_plane` `op="event_target_update"`, `target_id` and
+  `state: "active"`.
+
+The job gets its saved `input` plus `input.trigger`:
+
+```json
+{
+  "kind": "person",
+  "event": "joined",
+  "event_id": "<event id>",
+  "occurred_at": "<ISO time>",
+  "person": {
+    "id": "<per-Gem id>",
+    "email": "ana@example.com",
+    "name": "Ana Silva",
+    "role": "editor"
+  },
+  "signed_in_with": "google"
+}
+```
+
+`person.id` is the id that `viewer.id` has in the Gem: key the person's rows on
+it. `name` is null when no sign-in gave one, and `role` is the key of the
+person's role in `roles`, or null. `signed_in_with` is `email_code`, `google`,
+or `uru_account`. When the job has an `inputSchema`, it must accept
+`trigger`.
+
+What to know before you rely on it:
+
+- One person starts the job once for each Gem. A later sign-in starts nothing,
+  also after the person was removed and let in again. An invitation starts
+  nothing until the invited person signs in.
+- The person can see the first page before the job is done. Do not make the
+  page wait for it: show an empty state, or make the starter row in the page's
+  own request when it must be there at once.
+- People who joined while the rule was paused start nothing later. Add their
+  rows with a job that reads who has none.
+- Uru reads the person when the job starts. A person who was removed before
+  that starts nothing. The email address and the name are in the input of the
+  run: do not write them to progress, checkpoints or logs.
+- The name is the person's own text. Never decide access on it.
+- A delivery can come twice after a fault. Uru starts one run for it, and a
+  retry runs the handler again, so write rows with a key on `person.id`.
+- Each join counts in `limits.runsPerHour`.
+- `event_target_run_now` starts the job with no `trigger`, so it does not test
+  a join. Sign in to the Gem as a new person to test it.
+- Join triggers are off until the `gem_person_jobs` and `gem_run_guard`
+  switches are on for the workspace. `gem_person_jobs` is off in Production
+  today. Read `gem_query op="features"`.
 
 ## Button triggers
 
@@ -276,7 +355,7 @@ page never names the person.
 
 - `button` is `{}` for a button with no row, or `{ "dataset": "<uuid>" }` for a
   button on a row. The Dataset must be in `bindings.datasets`.
-- A button job has no `schedule`, `events` or `data`. Declare a second job for
+- A button job has no `schedule`, `events`, `data`, `person` or `webhook`. Declare a second job for
   those.
 - The page starts it like any job and names the row only:
   `uru.jobs.start("close_ticket", { trigger: { row_id: rowId } })`. Uru drops
@@ -325,8 +404,6 @@ Uru checks the start before the job runs:
   `404 button_record_not_found`. Uru reads the row as the Gem owner.
 - A start with no `trigger.row_id` on a button with a Dataset fails with
   `400 button_record_required`.
-- Button jobs are off until the `gem_button_triggers` switch is on for the
-  workspace (`409 button_triggers_off`).
 
 Uru owns `input.trigger` on every job. On a job without `button`, Uru drops a
 `trigger` that the page or Gem code sends, so only Uru can say why a run
@@ -436,6 +513,5 @@ What to know before you rely on it:
   GitHub key shorter than 16 characters, gets `503`.
 - A Publish that removes `signature` from an active webhook pauses it. Set it
   to `active` again only when an unsigned sender is what you want.
-- Webhook jobs are off until the `gem_webhook_jobs` and `gem_run_guard`
-  switches are on for the workspace. Until then the address answers `404`, and
-  the rule shows no `webhookUrl` and says `webhooks_switched_off`.
+- If the rule shows no `webhookUrl` and says `webhooks_switched_off`, webhooks are
+  not on for that workspace, and the address answers `404`.

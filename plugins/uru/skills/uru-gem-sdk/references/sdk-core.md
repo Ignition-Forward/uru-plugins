@@ -157,7 +157,9 @@ Retry only the read. Do not repeat the write.
   stable on this Gem and never an Uru user id; key the Gem's own tables on
   it. `person` is `{ email, name }` for `app_user` and `null` for every
   other kind, and for an older `app_user` whose address Uru does not hold.
-  `name` is `null` until a sign-in stores one (today always `null`). With
+  `name` is the name Google, Microsoft or Uru gave at a sign-in, `null` when
+  none did (an emailed code gives none). The person chooses it: never check
+  access with it, and never log it. With
   Continue with Uru, `email` is the Uru account address. Never authorize in
   browser code on `person.email`; check on the server. Uru access (owner, editor) does not reach Gem code
   (URU-2581): in the Library a person is `anonymous` until they sign in to

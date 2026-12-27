@@ -30,8 +30,11 @@ person.
 | Trigger | `trigger` node; each trigger is a slot in `data.triggers` |
 | Agent step | `agent` node |
 | Approval (Human Approval on some screens) | `human_approval` node |
+| Gem job, Tool (steps with no Agent) | `gem_job`, `tool` nodes |
 | Decision | `decision` node |
-| Condition, Loop, Parallel, Merge | `conditional`, `loop`, `parallel`, `merge` nodes |
+| 3 at the same time | several edges that leave one step |
+| Waits for all 3 steps | several edges that enter one step |
+| Once for each item in a list | `data.each_item` on an `agent` node |
 | Agent (who the step acts as) | `persona_id` in the step config |
 | A step's tools: All tools, All except, Only these | `data.tool_rules` `mode`: `all`, `except`, `only`, with its `picks` |
 | Time limit of a step | `timeoutSeconds` in the step limits, `data.limits` |
@@ -136,11 +139,16 @@ trigger.
   [Approvals](#approvals).
 - **Decision**: picks one branch. Prefer field comparisons; use an AI choice
   only when the routing needs it.
-- **Condition, Loop, Parallel, Merge**: use them only when the work needs
-  them. Pair each Parallel with the Merge that joins it.
+- **Steps at the same time**: draw an edge from one step to each step that
+  can start together. A step with several edges into it waits for all of them
+  and can read every answer.
+- **Once for each item in a list**: an Agent step runs once for each client,
+  file or row that an earlier step listed, several at a time. See
+  [run a step once for each item](references/steps-and-patches.md#run-a-step-once-for-each-item).
 
 Prefer one capable Agent step for work that runs in order. Add a step only for
-different skills, different tools, an approval or a branch.
+different skills, different tools, an approval, a branch, or work that can run
+at the same time.
 
 A later step reads an earlier step's answer through a reference in its text,
 such as `{{nodes.NODE_ID.output}}`. See

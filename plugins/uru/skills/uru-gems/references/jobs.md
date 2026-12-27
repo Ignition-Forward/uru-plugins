@@ -4,6 +4,7 @@ Capabilities use Gem-local names. A query, action, or tool job that calls a
 tool uses `toolRole` and `operation`; the role and operation must already be
 declared by the selected binding. A job may also carry a `schedule`, a
 `data` trigger that starts it when a row changes in a bound Dataset, a
+`person` trigger that starts it when a person joins the Gem, a
 `webhook` that an outside service calls, or a `button` trigger that a person
 starts from the Gem, but an action or query may
 not.
@@ -42,7 +43,8 @@ For the full handler contract and an example handler, read
 [program jobs](#program-jobs). For the cron grammar, time zones,
 and when to use a Gem job or a workflow, read
 [scheduled jobs](triggers.md#scheduled-jobs). For row triggers, read
-[data triggers](triggers.md#data-triggers). For buttons, read
+[data triggers](triggers.md#data-triggers). For a person's first sign-in, read
+[join triggers](triggers.md#join-triggers). For buttons, read
 [button triggers](triggers.md#button-triggers). For a request from an outside
 service, such as a payment service, read [webhooks](triggers.md#webhooks).
 
@@ -340,9 +342,8 @@ the saved checkpoint only after Uru confirms that the old attempt can no longer
 write. Make each batch safe to replay. Stop work when the handler's `AbortSignal`
 is aborted.
 
-Set `"retries": 0` to `10` on a program job in `uru.json` (default 3) where
-the workspace has owner job retries on. Then a run also starts again after its
-handler throws, after 10 s, 20 s, 40 s, then 60 s. `"retries": 0` stops every
+Set `"retries": 0` to `10` on a program job in `uru.json` (default 3). A run
+also starts again after its handler throws, after 10 s, 20 s, 40 s, then 60 s. `"retries": 0` stops every
 automatic retry, also after a lost machine. Use 0 for a job whose writes are
 not safe to replay. `run_retry` repeats only a failed or canceled run that a schedule,
 an event or Run now started. After a terminal failure,
@@ -394,8 +395,6 @@ await context.jobs.startLater("send_reminder", {
   already starting fails with `job_later_starting`; stop its run with
   `gems.job_cancel`.
 - A Gem holds at most 1,000 waiting starts (`job_later_too_many`).
-- The workspace needs the release switch `gem_job_later_start`. While it is
-  off, a start fails with `job_later_off`.
 
 People see the starts under "Waiting to start" on the Gem page, and an editor
 can cancel one there. Agents and the CLI use the same operations:
@@ -465,9 +464,8 @@ await context.jobs.sendEvent("quote.answered", { match: orderId, data: { accepte
   not inside one. The saved checkpoint of a waiting job holds at most 48 KB.
 - To stop a waiting job, cancel its later start (`cancelLater` with the
   `continuesWith` key, or "Waiting to start" on the Gem page).
-- A wait works only on the published Release, and needs the release switch
-  `gem_job_later_start` (`job_later_off` while it is off). A job with a
-  result Dataset writes its row when its last part ends.
+- A wait works only on the published Release. A job with a result Dataset
+  writes its row when its last part ends.
 
 ## Recover a stuck job
 
@@ -497,8 +495,8 @@ uru operations run gems.run_recover --data \
 ## Gem jobs on a workspace account
 
 - A Binder tool role runs as its Binder, so a Binder who leaves stops it. A
-  workspace Owner or Admin can approve the role for the Gem's jobs instead
-  (release switch `gem_service_bindings`, off by default). Approve is on the
+  workspace Owner or Admin can approve the role for the Gem's jobs instead.
+  Approve is on the
   Gem's Connections tab ("Run jobs on the workspace account"); approve and
   review need the admin in signed-in Uru, so a tool call or the CLI gets
   `needs_person`.
@@ -513,7 +511,7 @@ uru operations run gems.run_recover --data \
 - The approval keeps the binding, the account, the Binder and the chosen
   actions it approved. A lapsed 90-day review, a binding that points at
   another account or was pointed away and back by another person, changed
-  actions (until an admin reviews them), or the switch off stops the jobs
+  actions (until an admin reviews them) stop the jobs
   with `connection_required`; they never fall back to the Binder, and the
   Gem says they are stopped and why. A queued job checks its approval again
   before it runs. The Gem owner leaving still stops the jobs.

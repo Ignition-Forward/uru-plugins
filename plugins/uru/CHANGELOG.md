@@ -2,6 +2,25 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.17 - 2026-12-26
+
+- Explain how to check a page of a saved Version with `page_check`, where it is on: problems in plain words, the text a person sees, and a picture at computer and phone size.
+- Explain how to read which Gem features are on in a workspace with `gem_query op="features"`, where that read is on, in place of dated notes.
+- Make the main Gem guide short, and build at once when a person says to just build it: no plan question, and still a question before Publish.
+- Explain a job that starts when a person signs in to a Gem for the first time.
+- Explain row rules in `uru.json`, a people list that decides which client sees which rows, and why a page call in the Library never runs as a member.
+- Explain files that belong to a table row, files from a visitor of an open link, and the microphone and camera.
+- Explain what a copied Gem does with the tables of its source, and how to copy a Workflow, a Dataset, an Agent or a whole Gem.
+- Explain how the Dataset tools change the columns of a Gem's table, show the history of a row and bring rows back.
+- Explain Gem job and Tool steps in a Workflow, and an Agent step that runs once for each item in a list.
+- Explain the name of a signed-in person, and that an Agent holds the app role of its person.
+- Show the sign-in page of the signed-in starter first, and update the starter's packages.
+- Remove the notes about switches that are now on for everyone.
+- Explain that a Gem has one share list and one address, and how to add, change and remove people there. Links stay only for the few older Gems that still have them.
+- Start each new full app or client portal from the Gem template, where it is on.
+- Start new Gems on Gem SDK 3.2.0, and explain how to test workspace tables without a server.
+- Remove the workflow steps Parallel, Merge, Loop and Condition, and name what to use instead.
+
 ## 0.6.16 - 2026-12-26
 
 - Explain the retry key of `dataset_rows`, and how Uru moves a Dataset to a typed table with the same calls.

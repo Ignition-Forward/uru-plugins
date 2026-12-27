@@ -17,7 +17,8 @@ Read runs with `automation_query`:
   Use `limit: 1` for the latest run. Each row names the Workflow and gives its ID.
   Send `automation_id`, `item_id` or `path` for one Workflow.
   Pass `nextCursor` as `cursor` to get the next page.
-- `op: run_get` reads one run and the state of each step.
+- `op: run_get` reads one run and each step: `nodeExecutions` has the Agent
+  steps, and `controlSteps` the other steps, with their result or reason.
 - `op: run_debug` reads one run, each step and the recent log lines. Start
   here for a failed run.
 - `op: run_logs` and `op: run_timeline` read the log lines and the order of

@@ -19,6 +19,10 @@ Declare `"workspaceTables": "read"` or `"write"` in `uru.json`, then call
 `uru.tables` from server code. No SQL text is sent: a call names the table, the
 columns, the conditions and the order.
 
+An app of a team needs that server code: in the Library, a call from the page
+[never runs as a member](#tables-from-the-gems-page), so a rule for members
+does not open the table to it.
+
 ```ts
 const uru = createUruServerContext(env, { request });
 const { rows } = await uru.tables.read({
@@ -37,12 +41,11 @@ await uru.tables.write({
 
 - Who the call runs as: the person viewing the Gem, when that person is a
   member of the Gem's workspace (pass the inbound `Request`). A job, or a
-  context from `createUruGemContext`, runs as the Gem itself. A Share
-  recipient, a public-link visitor and a call with no viewer proof are refused
-  (401 or 403). A call never runs as the Gem's owner. Where the
-  `gem_tables_outside_viewers` switch is on for the Gem's workspace, a person
-  signed in to the Gem, a Share recipient and a Link visitor pass too, and
-  only named row rules for their kind open rows to them (see below).
+  context from `createUruGemContext`, runs as the Gem itself. A call
+  with no viewer proof is refused (401 or 403). A call never runs as the Gem's
+  owner. A person signed in to the Gem, a person on the share list and a visitor
+  of an open Gem pass too, and only named row rules for their kind open rows to
+  them (see below).
 - Row rules: a Gem reaches a table only through a row rule that names the
   Gem. A table with no rule for the Gem gives `workspace_table_refused` or no
   rows. A workspace owner or admin sets one rule per Gem and table with the
@@ -52,8 +55,8 @@ await uru.tables.write({
     user id (a person field, or `created_by`).
   - `field_matches` with a `column` and a `viewerAttribute` (`user_id` or
     `email`): the rows whose column equals that fact of the viewer. `email` is
-    the confirmed sign-in email and compares in lower case. `gem_role` is
-    refused unless the `gem_table_rules_v2` switch is on for the workspace.
+    the confirmed sign-in email and compares in lower case. For a
+    rule by viewer role, use a named row rule.
   The database applies the rule to every read and write, whatever conditions
   the call sends, and refuses a write that would put a row outside the rule.
   A call as the Gem itself has no person, so only `all_rows` opens a table to
@@ -71,11 +74,9 @@ await uru.tables.write({
   people outside the workspace: the `workspace_tables` change answer carries
   the GS-C7 words in `warning`, and the change goes ahead. GS-C7 only warns;
   it does not stop Publish.
-- Viewer roles do not grant table calls. Only full access (owner, editor, or a
-  viewer of a Gem with no roles) or a call as the Gem passes; others get
-  `role_refused`. Where `gem_tables_outside_viewers` is on, a viewer with a
-  Gem role passes, and the row rules decide what that role reads.
-- Named row rules (switch `gem_table_rules_v2`): Uru enforces roles and rows;
+- A viewer role has no grant for table calls. The row rules decide what each
+  role reads and changes.
+- Named row rules: Uru enforces roles and rows;
   Gem code can only narrow them. A Gem holds up to 20 named rules on one
   table, and a viewer gets the rows of any rule that fits (the rules combine
   with OR). `set_named_row_rule` takes `table`, `artifactId` and `rule`:
@@ -100,6 +101,31 @@ await uru.tables.write({
     conditions: `{ column, equals: { viewer: "user_id" | "email" | "gem_role" } }`,
     `{ column, equals: { value } }` or `{ column, in: { values } }`. A value
     must fit the column type (text, uuid, number, true/false, date).
+  - A people list: use it when many people
+    each see the rows of one or more clients, teams or projects. Keep one row
+    for each person and client in a table of the Gem, and let the rule read it:
+    ```json
+    {
+      "name": "Clients see their rows",
+      "appliesTo": ["app_user"],
+      "actions": ["read"],
+      "match": { "all": [{ "column": "client", "in": {
+        "table": "client_people",
+        "column": "client",
+        "viewer": { "column": "email", "is": "email" },
+        "where": [{ "column": "active", "equals": { "value": true } }]
+      } }] }
+    }
+    ```
+    To add or remove a person, add or change a row of the list: no rule change
+    and no Publish. `viewer.is` is `email` or `user_id`. `client` is a `text`
+    or `uuid` column in both tables, never a link field, and holds a key that
+    never changes. An empty value opens nothing. The list stays closed to the
+    viewer. Its rows need their own rule, and a rule that lets people add,
+    change or delete them must name `roles` that a person does not get by
+    joining, such as a manager role. Jobs (`gem`) and
+    `link_visitor` cannot use a people list. Give the team its own rule, such
+    as `"all_rows"` for `member`, so nobody on the team is locked out.
   `remove_named_row_rule` takes `table`, `artifactId` and `name`, also while
   the switch is off, so turning the switch off never leaves a rule you cannot
   take away. A rule for `gem` or an outside viewer kind is checked like an
@@ -170,9 +196,7 @@ await uru.tables.write({
   fails with `workspace_table_batch_key_reused`. At most 100 steps and 1000
   rows. A table made before row versions refuses a change or delete in a batch
   (`workspace_table_not_versioned`).
-- Read, then write, with no other call in between (needs the switch
-  `gem_table_transactions`; where it is off these steps fail with
-  `workspace_table_transactions_off`). A `read` step reads the stored fields
+- Read, then write, with no other call in between . A `read` step reads the stored fields
   of at most 100 rows under the row rules, and `lock: 'update'` keeps them
   locked until the batch ends. Later steps use what it read through
   `tableStep(i).cell(column, row)` and `tableStep(i).count()`, and
@@ -250,7 +274,7 @@ database and rolls it back, so it fails the same way the real change would.
 When another change came first, the answer is `workspace_tables_version_moved`:
 list the tables again (`workspace_tables_query` `op: list`).
 
-Where the `datasets_only` switch is on, the owner of a table changes it, and a
+The owner of a table changes it, and a
 workspace role is not needed. New tables and row rules stay with a workspace
 owner or admin. A change that can break a live Gem stops with
 `workspace_table_change_breaks_gems`: a deleted or renamed column, another
@@ -267,7 +291,8 @@ change. Share the Dataset in the Library to let a person open the table outside
 the Gem: a Viewer reads rows, an Editor also writes rows and changes columns.
 The Gem's own row rules stay as they are. Do not bind this Dataset to a Gem:
 declare the table in `tables`. Outside the Gem, `dataset_query` reads its rows
-and `dataset_rows` changes them, each with `gem_table: true`. A Dataset tool that
+and `dataset_rows` changes them. Where `how_to_use` in the `dataset_get` answer
+says so, `dataset_manage` changes its columns too. A Dataset tool that
 answers `dataset_is_table` cannot: use the `workspace_tables` tools.
 
 - `create_dataset_table` makes a table with typed fields. `add_field` adds a
@@ -329,8 +354,7 @@ answers `dataset_is_table` cannot: use the `workspace_tables` tools.
 - `retire_field` hides a field and keeps its values. Nothing is ever dropped.
   A field that a row rule uses cannot be retired
   (`workspace_table_field_in_row_rule`): remove the rule first.
-- While the `gem_table_schema_steps` switch is on for the workspace
-  (`workspace_table_schema_steps_off` when it is not), three schema steps
+- Three schema steps
   run through the same path, each with a dry run and a record:
   - `rename_column` (table, column, to) changes the column name of a
     stored or relation field. Values, formulas, lookups, rollups, row
@@ -364,7 +388,7 @@ answers `dataset_is_table` cannot: use the `workspace_tables` tools.
     backfills`: the newest 20, each with `state` (`running`, `stopped`,
     `done` or `failed`), `rowsTotal`, `rowsDone` and `rowsFilled`. A job
     whose process stopped, or that found the workspace busy for about 30
-    seconds or the switch off, shows `stopped`: apply the same backfill again,
+    seconds, shows `stopped`: apply the same backfill again,
     and the job continues after its last saved page. A backfill of the same
     field with another formula waits until the running job ends
     (`workspace_table_backfill_running`).
@@ -450,9 +474,8 @@ value. The page then reads the rows again through the normal read, so row
 rules decide what it sees.
 
 - It needs the release switch `dataset_live_updates` for the workspace. While
-  it is off, the call fails with 404 `workspace_table_live_off`. It was off in
-  Production on December 24, 2026: load the rows again on a timer or a button
-  there.
+  it is off, the call fails with 404 `workspace_table_live_off`: load the rows
+  again on a timer or a button. `gem_query op="features"` says if it is on.
 - It works on a published Version. A preview reads draft tables, which send no
   notices, so it fails with `workspace_table_live_preview`.
 - The stream opens only when the same call could read the table: the Version
@@ -532,9 +555,16 @@ const { rows } = await window.uru.tables.read({
   user, or a visitor on a link) and the viewer's Gem role. The table's row
   rules for this Gem then decide which rows that viewer reads and changes.
   Never filter rows for privacy in page code.
-- A table with no rule that opens it to the viewer's kind gives no rows, and
-  a write gives 403 `workspace_table_refused`. An Uru owner or editor gets no
-  extra rows in the app, and a Library frame does not run as the owner.
+- A table with no rule that opens it to the viewer's kind gives no rows or
+  403 `workspace_table_refused`, and a write gives that 403.
+- In the Library, a page call never runs as a `member`, also for the owner. It
+  runs as `link_visitor`, or as `app_user` when the person signed in to the
+  Gem. A page check of a Gem with no server code runs as `app_user`. A `member`
+  rule opens the table in neither, so a team's Gem with only page calls looks
+  broken in Uru. For an app of the team, call `uru.tables` in Gem server code, where a
+  member is `member` in the preview too. Or give the Gem its own sign-in and
+  name `app_user` in the rules. Never open a table to `link_visitor` to make a
+  preview work: that opens it to everyone with the link.
 - `uru.json` must declare `workspaceTables` (`"write"` for `write` and
   `batch`). Preview test data and table aliases work as in server code.
 - A `batch` from the page cannot start a job: it is refused with
@@ -550,11 +580,6 @@ const { rows } = await window.uru.tables.read({
   the members of its workspace and 1200 for all other viewers. All outside
   viewers of a workspace make at most 15 calls a second (429
   `workspace_tables_rate_limited`), and a body of at most 256 KiB.
-- Release switch `gem_tables_browser`, off by default. When it is off, every
-  call is refused with 404 `gem_tables_browser_off`. A viewer who is not a
-  member of the Gem's workspace, or whose app role limits them, also needs
-  `gem_tables_outside_viewers`; while it is off, that viewer gets 403
-  `role_refused`.
 
 Follow one table from the page with `window.uru.tables.live`. Each notice
 names only the changed rows this viewer sees now or saw just before the
@@ -600,8 +625,7 @@ follow();
   the viewers from outside the workspace share 200 streams for one Gem. Past a
   limit the call fails with 429: wait longer before each new try, as above.
 - The table needs a row rule for this Gem. The page stream needs the release
-  switches `dataset_live_updates` and `gem_table_live_rows` as well as
-  `gem_tables_browser`; while one is off, the call fails with 404
+  switches `dataset_live_updates` and `gem_table_live_rows`; while one is off, the call fails with 404
   `workspace_table_live_off`. A preview gets 409 `workspace_table_live_preview`.
 
 ## Row rules on the Gem page
@@ -675,7 +699,7 @@ code. The block is the end state, not a list of steps:
   choice that the Version uses, when the code and a person both changed a
   default value, and when rows that exist need a value in a new required field.
   It also asks who sees which rows of a table that the Gem uses for the first
-  time (`rule:<table>`: `own`, `email:<column>`, `all` or `nobody`). `suggested`
+  time (`rule:<table>`: `declared:<code>` for the `rules` of uru.json, `own`, `email:<column>`, `all` or `nobody`). `suggested`
   names the answer that the screen selects first; `own` is the rows that the
   person added, and then the Gem's jobs see and change no rows of the table.
   Put each question to the person who publishes; do not choose for them. Then
@@ -726,12 +750,45 @@ code. The block is the end state, not a list of steps:
   on-delete choice on a relation field that still unlinks. It never removes a
   rule. A different default or on-delete choice stops the publish
   (`declared_tables_refused`): change it with the `workspace_tables` change
-  tool. Where the switch is off, a Publish that would add a rule stops with
-  `workspace_table_constraints_off`.
+  tool.
 - Keys are lower-case names of letters, digits and `_`. At most 20 tables,
   and each table has at most the field limit of a workspace table.
-- Declaring a table gives no Gem access to it. A workspace owner or admin
-  still sets a row rule for the Gem (see [Workspace tables](#workspace-tables)).
+- `rules` says who may see and change which rows, where
+  `gem_preview_row_rules` is on (`gem_query op="features"`). Each rule has the
+  form of a named row rule (see [Workspace tables](#workspace-tables)):
+
+  ```json
+  "projects": {
+    "fields": { "name": { "type": "title" }, "client_email": { "type": "email" } },
+    "rules": [
+      { "name": "Team", "appliesTo": ["member", "app_user"], "roles": ["team"], "actions": ["read", "insert", "update", "delete"], "match": "all_rows" },
+      { "name": "Clients", "appliesTo": ["member", "app_user"], "roles": ["client"], "actions": ["read"], "match": { "all": [{ "column": "client_email", "equals": { "viewer": "email" } }] } }
+    ]
+  }
+  ```
+
+  Declare them for each new table. The test tables of a preview follow them,
+  and at the first Publish they are the suggested answer (`declared:<code>`) to
+  the question who sees which rows. The person who publishes decides: tell them
+  the rules in plain words. A Publish asks only where Datasets only is on for
+  the workspace. Elsewhere, a workspace owner or admin sets the rules after it. With no `rules`, a new table shows each member
+  the rows with their email when it has one email field, else the rows that
+  they added, and people from outside the workspace get
+  `workspace_table_refused`. A person signed in to the Gem is `app_user`. A
+  member who opens it in Uru is `member` for table calls in Gem server code,
+  and never for `window.uru.tables` calls of the page (see
+  [Tables from the Gem's page](#tables-from-the-gems-page)). Save
+  refuses a rule that names a field or a role that the Version does not
+  declare, a people list, and rules of more than 2000 characters in plain words. `rules` does
+  nothing for a table that is or was live, that a `rename_table` step renames, or whose
+  rule a copied Gem takes from its source. Change those rules with
+  `set_named_row_rule`. A rule with a new name does not replace the old one:
+  remove the old name with `remove_named_row_rule`. The Gem page shows and
+  removes every rule, but writes only rules for one kind of viewer and at
+  most one role.
+- Declaring a table opens no live rows to the Gem. Its first row rule is set at
+  Publish or by a workspace owner or admin (see
+  [Workspace tables](#workspace-tables)).
 - A declared table can start a Gem job when a row changes: write
   `"table": "<key>"` in a data trigger (`jobs.<name>.data`). The Gem needs an
   `all_rows` rule on the table. See
@@ -754,9 +811,6 @@ names), and each step names a table that `tables` declares:
 ]
 ```
 
-- The steps run only while the `gem_table_schema_steps` switch is on for
-  the workspace; otherwise the publish stops with
-  `workspace_table_schema_steps_off` and nothing changes.
 - At publish, the rename and remove steps run in list order, then the
   `tables` block adds what is missing, then the backfill steps run.
 - Each step first looks at the workspace tables. A rename runs only while
@@ -816,7 +870,9 @@ A preview of a Gem never reads or writes the live tables. Each Gem has one
 set of test tables for all its previews. The first table call of a preview
 makes them from the live tables and the preview's uru.json `tables` block,
 with the live row rules and no rows. A newer preview adds its new tables to
-them. A Release of the Gem drops them, and so do 14 days without a preview
+them. A table that is not live yet follows the `rules` of its block (see
+[Declare tables in uru.json](#declare-tables-in-urujson)). `workspace_tables_query`
+`op: preview_status` lists the rules that are active, in plain words. A Release of the Gem drops them, and so do 14 days without a preview
 call. Test rows are never copied back to live.
 
 A preview never reads or writes a live bound Dataset either. When Uru makes
@@ -868,8 +924,7 @@ table write.
 ## Row rules on Dataset bindings
 
 - A row rule on a Dataset that a Gem binds makes the server show and change
-  only some rows to each viewer (release switch `gem_row_rules`, off by
-  default). Two forms: `own_rows` (the field holds the viewer's Uru user id)
+  only some rows to each viewer. Two forms: `own_rows` (the field holds the viewer's Uru user id)
   and `field_matches` (the field equals one viewer attribute: `user_id`,
   `email` or `gem_role`). The field is one text, title, email, select or
   status field. Never filter rows for privacy in Gem code: the browser,

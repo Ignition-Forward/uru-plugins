@@ -333,10 +333,14 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`,
 | GS-I10 | A Gem with `roles`: a tool role of `bindings.tools` that no action or job uses (so the page calls it with `uru.tools.execute`) and that a viewer role does not name in `tools`. The next step names the grant to add, `"tools": { "<tool role>": "all" }`. It never stops Publish | Info |
 | GS-I11 | Packages whose known faults are medium or low, or that only the build uses | Info |
 | GS-I12 | Uru could not compare the packages: the public list did not answer, or no build recorded the versions. Save a new Version to record them | Info |
+| GS-I13 | Each device in `devices` that the Gem can ask a visitor for, the microphone or the camera, where Uru has this turned on | Info |
+| GS-I14 | A Gem with server code that is not open to a workspace or to anyone has its own sign-in page (`auth.signInPath`) and names no `auth.signInFiles`, so a signed-out person meets Uru's email page first. Shown where Uru has released a Gem's own sign-in page as the first page. It never stops Publish | Info |
 
 GS-W15, GS-I11 and GS-I12 show only while the package check is on for the
 workspace. To repair a package, change its version in `package.json` (or the
 dependency that brings it in), save, and check that the build is ready.
+A build can refuse an npm version that is less than 3 days old, unless
+`bun.lock` already names it. Then pick an older version.
 
 Server files are job handler modules that `uru.json` declares, and files under
 `server/`, `jobs/`, `api/`, `functions/`, `pages/api/` or `app/api/`, and

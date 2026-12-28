@@ -2,6 +2,23 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.18 - 2026-12-27
+
+- Explain that a Gem never keeps its own list of roles or admins: Uru's people list is the only one, and people are managed on the Gem's Users tab. Choose the row rule for the person instead of asking for its type, and test the first day of a Gem with empty tables.
+- Explain that a Gem never checks its own PIN or password: use the Gem's passcode or an Uru sign-in, which limit wrong tries.
+- Explain how a Gem limits the wrong tries of a code inside it, such as a staff PIN, with `uru.tries.check` (SDK 3.4.0).
+- Correct the sharing guides: a share gives no Gem role, so a person's role is set on the Users tab. Remove the retired API keys, and say which features are off in Production.
+- Explain that `share_create` opens a Gem to anyone, or adds workspaces and the Organization, through the Gem's one share list.
+- Explain the search over a whole table and reading the rows after a page, past 1000 rows too.
+- Explain that an add-only row rule works for a batch, and that a refusal names the missing rule.
+- Explain that every way of making a Version live asks who sees the rows of each table with no rule, and that an answer also covers people who sign in to the Gem itself.
+- Explain that a unique index on an email ignores capital letters, so one email belongs to one client.
+- Name three faults of a judged client portal, and warn when nobody can sign in to a Gem with server code.
+- Say that a removed viewer role is set again on the Users tab, because a share gives no role.
+- Explain that a push with no changed file sends nothing.
+- List a feature page only while its switch is on, say published Version, and correct the command line and workspace Gem rule texts.
+- Explain how a Gem gives an Excel file whose totals stay linked by formulas, with code that makes the formula and the number from one line, and how to check the file.
+
 ## 0.6.17 - 2026-12-26
 
 - Explain how to check a page of a saved Version with `page_check`, where it is on: problems in plain words, the text a person sees, and a picture at computer and phone size.

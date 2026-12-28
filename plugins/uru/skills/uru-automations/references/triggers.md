@@ -33,6 +33,6 @@ Rules:
   run every step for real. A test run can send, write and spend like a real
   run.
 
-A Gem has its own scheduled jobs. To choose between a Gem job and an
-workflow, read `uru-gems`. Do not make a workflow that points back at a
-Gem.
+A Gem has its own jobs, with their own schedules. To choose between a Gem job
+and a workflow, read "Scheduled jobs" in the `references/triggers.md` file of
+`uru-gems`. Do not make a workflow only to do a Gem's own work at set times.

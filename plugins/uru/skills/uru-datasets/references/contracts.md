@@ -205,8 +205,8 @@ type. The record IDs and the properties the Dataset fills itself are new. A
 CSV export puts `'` before text that a spreadsheet would run as a formula (it
 starts with `=`, `+`, `-` or `@`), and the CSV import takes that `'` off again.
 
-Both tools need the release switch `dataset_file_tools`. While it is off,
-they refuse with `dataset_file_tools_off`.
+Both tools need the release switch `dataset_file_tools`, which is off in Production today.
+While it is off, they refuse with `dataset_file_tools_off`.
 
 ## SQL
 

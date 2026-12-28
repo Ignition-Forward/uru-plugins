@@ -66,7 +66,7 @@ Pinning for a teammate needs no consent step. Do it when the person asks.
   send a person, owner or workspace scope that the tool does not ask for.
 - `home_layout_*`, `home_workspaces_*`, `home_activity_*` and
   `home_focus_read` are for a person or the person's own agent only. A
-  workspace key or a Gem token gets `personal_caller_required`.
+  Gem token gets `personal_caller_required`.
 - An agent in a chat thread works in the thread's workspace. It reads and
   writes pins, Activity rows and Focus cards of that workspace only.
 

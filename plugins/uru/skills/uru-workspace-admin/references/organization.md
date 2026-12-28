@@ -3,7 +3,7 @@
 ## Organization instructions
 
 Organization instructions are one text per Organization, in Settings >
-Organization > Instructions. Org Owners and Org Admins write them in Uru. Every
+Organization > General. Org Owners and Org Admins write them in Uru. Every
 chat and workflow run in every workspace of that Organization reads them
 under `## Organization instructions`, before the workspace instructions. Where
 the two disagree, the workspace instructions win, and neither changes the
@@ -11,7 +11,7 @@ rules. Only a member of that Organization can read them with a tool. The
 Organization is the Organization of the workspace, never of the person.
 
 To read them, call `organization_instructions` (CLI:
-`uru workspace organization_instructions`). No tool, CLI command or API key
+`uru workspace organization_instructions`). No tool or CLI command
 can change them: give the person the `editPath` screen link from the answer.
 
 ## Roll-up reads across workspaces
@@ -24,7 +24,7 @@ when either workspace leaves the Organization or the Dataset moves.
 
 Only a person in Uru makes or ends one: Settings > Organization > Workspaces >
 Shared for reading. The person must also be a Workspace Owner or Admin of the
-workspace that has the Dataset. No tool, CLI command or API key can make,
+workspace that has the Dataset. No tool or CLI command can make,
 end or list them. If a person asks you to, give them that screen. In the
 reading workspace, read the Dataset by its id with the Dataset tools, as for
 a Dataset shared with you.

@@ -138,7 +138,7 @@ Keep the runtime IDs separate:
   build with its plain reason and one next step, 90 days). Page with the
   answer's `nextCursor`.
 - `kind` `page_errors` (`uru gems logs <gem> --kind page_errors`, behind the
-  switch `gem_visitor_errors`) answers the errors that visitors' browsers met in
+  switch `gem_visitor_errors`, off in Production today) answers the errors that visitors' browsers met in
   the last 7 days, by Version: a count, the browsers and, under
   `untrusted_browser_text`, the name, the cleaned message, the file, line and
   column of the built code, the frames and the page path. `served` says that

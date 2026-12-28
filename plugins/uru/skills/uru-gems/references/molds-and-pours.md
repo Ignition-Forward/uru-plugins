@@ -197,14 +197,15 @@ Uru ships four bases, listed in `builtInMolds`, each with its blanks in
   Dataset (Name, Status, Owner, Notes), already named in `uru.json` and
   `src/team.server.ts`, answered as `datasetId`. It has its own sign-in page.
   Save a Version and Publish it, then invite the team and give Admin on the
-  Gem's Users tab. Where `gem_template` is on, `full_app` starts from the
+  Gem's Users tab. Where `gem_template` is on (it is off in Production today), `full_app` starts from the
   [Gem template](../SKILL.md#start-a-full-app-from-the-template) instead: a
   sign-in, the same three roles, and one list that Members add to, Leads
   change and Admins remove from, in a workspace table of its own and with no
   Dataset.
 - `client_portal`, only where `gem_template` is on: the client portal of the
-  Gem template. Each client is a role and sees only its own requests and
-  files. Staff and Admin see all. It has workspace tables of its own and no
+  Gem template. Each client sees only its own requests and files. Staff and
+  Admin see all, and where `gem_declared_people_rules` is on, an Admin adds
+  clients and their people on a page of the app. It has workspace tables of its own and no
   Dataset.
 
 `gem_control_plane op=pour_built_in built_in_mold=<id> path=<Name>.gem` (CLI:

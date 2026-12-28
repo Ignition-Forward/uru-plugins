@@ -36,9 +36,13 @@ Change the list with these ops (CLI: `uru shares gem-list`):
 | Restricted or Anyone, a passcode, and the settings for everyone | `library_collab op="gem_list_general_access"` |
 
 - `share_create` and `share_items` also put people on a Gem's list when they send
-  only `people` with a role, a Version, an end date and a note. With no `people`,
-  an open `audience`, a passcode, an email allowlist or another link setting,
-  they are refused (`share_invalid`), and the error names the op to use.
+  only `people` with a role, a Version, an end date and a note.
+- `share_create` for a published Gem also adds workspaces or the Organization to
+  its list, with a Version and an end date. With `audience.anyone` and `gate`
+  `none` or `passcode`, it sets General access to Anyone.
+- An email code or an email allowlist, Anyone with a pinned Version or an end
+  date, and another link setting are refused (`share_invalid`). The error names
+  the op to use.
 - `share_get`, `item_shares`, `share_opens`, `share_resend_email` and
   `share_sign_out` work on a Gem's list too.
 - Teams and email domains are not on a Gem's list. Add people, a company's
@@ -127,8 +131,7 @@ The `uru-gems` skill's Shares reference has the fields of each op.
   code and takes no passcode, so tell the person to open it in a browser. A
   link shared with the person themselves answers `signed_in_redirect` with
   the `itemId` to read with the Library tools. A Gem link answers its
-  `openUrl`. It counts no open, and a workspace key or a Gem token may not
-  call it.
+  `openUrl`. It counts no open, and a Gem token may not call it.
 - A folder or Bundle link's `content.view.entries` are its items as they are
   now, each with `ownerName` and `modifiedAt` when they are known.
   `ownerName` is the full name for an item of the person who sent the
@@ -163,8 +166,6 @@ The `uru-gems` skill's Shares reference has the fields of each op.
 | `share_pause` | `shares.pause` | Pause a Gem share's Link: it answers "This link is paused" and serves nothing until it is resumed. Its address, people, gate, Version and app address stay. | `share_id`, `idempotency_key` |
 | `share_resume` | `shares.resume` | Resume a paused Gem share's Link: it serves again as it was. | `share_id`, `idempotency_key` |
 | `share_resend_email` | `shares.email_resend` | Send one named person their share email again. | `share_id`, `recipient_id`, `idempotency_key` |
-| `gem_role_set` | `shares.gem_role_set` | Set the Gem role of one person, General access level or email domain on a Gem Viewer share, only while it holds `expected_gem_role_key`. | `share_id`, `entry`, `gem_role_key`, `expected_gem_role_key` |
-| `gem_role_move` | `shares.gem_role_move` | Move everyone who holds one Gem role on a Gem to another Gem role, in one step. | item, `from_gem_role_key`, `to_gem_role_key` |
 | `received_place` | `shares.received_place` | Choose which of your workspace Libraries hold a file or other item someone shared with you, or take it out of all of them. The item itself never moves. | item, `workspace_ids` |
 | `received_remove` | `shares.received_remove` | Remove something shared with you: your access ends and its card leaves your list. Access a workspace gives you stays. | item |
 | `sent_revoke` | `shares.sent_revoke` | Close person rows and general access levels you shared, by id. | `recipient_ids` or `audience_ids` |
@@ -191,8 +192,6 @@ In an Uru thread these ops ask the person first, with this text:
 | `share_resend_email` | Emails this person again. |
 | `share_remove_person` | Closes access one person may still be using. |
 | `share_move_person` | Changes one person's role, which can lower it, and closes their other links to this work. |
-| `gem_role_set` | Changes what one person, level or email domain can do inside this Gem. |
-| `gem_role_move` | Changes what everyone who holds one Gem role can do inside this Gem. |
 | `share_revoke` | Closes a share other people may still be using. |
 | `share_rotate` | Replaces links other people may already be using. |
 | `share_app_address` | Changes which Link the Gem's own address and custom domain open. |
@@ -268,11 +267,8 @@ domain off `email_allowlist`: each takes effect on their next request.
 Do not start a new team share: a Gem's list has no team rows. An older Gem
 viewer share can name teams of the Gem's own workspace. List them with
 `sharing_query` `op=share_team_choices` (CLI `uru shares team list <gem>`),
-then call `library_collab` `op=share_team_add` with `share_id`, `team_id` and
-an optional `gem_role_key` (CLI
-`uru shares team add <share-id> <team-id> [--role <key>]`). Without a key the
-Version's default role applies. A role that manages people is refused for a
-team. Only the Gem's owner or a member of its workspace adds or removes a
+then call `library_collab` `op=share_team_add` with `share_id` and `team_id`
+(CLI `uru shares team add <share-id> <team-id>`). Only the Gem's owner or a member of its workspace adds or removes a
 team, and only members of the workspace see the team names on
 `op=item_shares` (`teams` on the share).
 
@@ -301,8 +297,7 @@ part gets one Editor share for the people who cannot open it, with no email.
 A name with no Editor share of the Gem is refused (409
 `gem_parts_not_editor`), and a part with `canShare: false` is refused (403
 `gem_part_owner_must_share`): ask its owner to share it. A refusal shares
-nothing. The Gem's accounts are never shared. Until the release switch is
-on, both answer 404 `gem_parts_not_available`.
+nothing. The Gem's accounts are never shared.
 
 The answer lists each person with `status`, the `shareId` and
 `recipientId` of the link that holds them now, their own `linkUrl` where it
@@ -499,47 +494,11 @@ A Gem can declare Gem roles in `uru.json` `roles`. They decide what a Viewer
 can do inside the Gem. Owner, Editor and Commenter are Uru rights, not Gem
 roles, and a Gem role never changes them.
 
-- `item_shares` lists the roles of each Viewer share's served Version in
-  `gem.roles` (`key`, `label`, `default`, `assignable`, `managesPeople`).
-  Each person row, General access level and `gem.domainRoles` entry has a
-  `gemRole`: the stored `key` and `needsNewRole` (the served Version no
-  longer lists that key). A person row also has `appliedKey` and `source`
-  (`person`, `domain`, `audience` or `default`).
-- `gem_role_key` on `share_create`, `share_add_people` and
-  `share_move_person` gives the people the call names that role. Left out,
-  a new person gets the default role, and a person who already has a role
-  keeps it, also when they become an Editor and then a Viewer again. Do
-  not send `null` to clear a role here: use `gem_role_set`.
-- `gem_role_set` changes one entry. `entry` is `{kind: "person",
-  recipient_id}`, `{kind: "anyone"}`, `{kind: "organization"}`,
-  `{kind: "workspace", workspace_id}` or `{kind: "domain", domain:
-  "@example.com"}`. Send the key you read as `expected_gem_role_key`. When
-  someone changed it since, nothing changes and the answer is 409
-  `role_changed` with `details.current_gem_role_key`: read the share again
-  and tell the person. That key can differ from the row's `gemRole` when
-  the Gem's own people list holds another role for the person. A person
-  with two logins can hold two roles there: when a second try names
-  another key, clear first, then set with `expected_gem_role_key: null`.
-  `null`
-  clears the entry, so the next entry or the default role applies.
-- `gem_role_move` moves every entry on every live Viewer share of the Gem
-  that holds `from_gem_role_key` to `to_gem_role_key`, in one transaction.
-  Use it when a new Version drops a role that people still hold. It answers
-  the counts it moved. It can also reach an Editor who holds
-  `from_gem_role_key`, only when the Gem's published Version lists the new
-  role. Else they stay as they are, so check them after the move.
-- The key must be in the Version each share serves: 422
-  `role_not_published`. A workspace key cannot give a role that manages
-  people. Only the Gem's owner changes the role of Anyone with the link
-  (403 `share_forbidden`). Only a named person can hold a role that
-  manages people: Anyone with the link, the Organization, a workspace and
-  an email domain cannot (422 `role_manages_people_needs_person`). Only
-  the owner and members of the Gem's workspace move a role.
-- CLI: `uru shares create|add ... --gem-role <key>`,
-  `uru shares role set <share-id> <entry> <key>|--clear --expected <key>|--expected-none`
-  (entry `person:<recipient-id>`, `anyone`, `organization`,
-  `workspace:<id>` or `@domain`) and
-  `uru shares role move <item> <from> <to> --yes`.
+A share gives no Gem role. A share write that sets a role key is refused with
+409 `link_roles_retired`. Give the role on the Gem's Users tab, or with
+`gem_sign_in` `op="person_role_set"`. Read
+[who is viewing](../../uru-gems/references/viewer.md#viewer-roles) in the
+`uru-gems` skill.
 
 ### The email limit
 
@@ -547,8 +506,7 @@ You can email at most 1,000 people in any 24 hours, across every kind. An
 address you already emailed in that window does not count again. Over the
 limit, the whole call is refused with 429 `share_send_limit` (`limit`,
 `remaining`, `resets_at`) and nothing changes. A call that names more than
-1,000 people is refused with 422 `share_people_too_many`. A workspace key's
-emails count against the person who made the key.
+1,000 people is refused with 422 `share_people_too_many`.
 
 ## Packs: folders and Bundles
 
@@ -656,15 +614,11 @@ the same `state`.
 
 | Caller | Share writes | Item share reads | `share_opens` | Received, sent, counts |
 | --- | --- | --- | --- | --- |
-| A person (sign-in, OAuth, cross-workspace key) | yes | yes | the row's sender and the share's creator | yes, every workspace |
+| A person (sign-in, OAuth) | yes | yes | the row's sender and the share's creator | yes, every workspace |
 | A thread token | items in its workspace; `audience.workspace_ids` only that workspace | items in its workspace | the same, items in its workspace | items in its workspace |
-| A workspace API key | named Viewers and Commenters only (`people` with `kind` `viewer` or `commenter`); no `audience` or Editor | items in its workspace, with no contact names or opens | refused | refused |
 | A Gem token | refused | refused | refused | refused |
 
 - A refused person-only read answers 403 `personal_caller_required`.
-- A workspace key whose maker left the workspace or was deactivated is
-  refused on every write with 403 `key_creator_inactive`. A key resends only
-  the rows it added.
 
 ## Refusals
 
@@ -682,10 +636,8 @@ the same `state`.
 | `gem_share_route_pending` | 503 | The share is saved and a Gem link is settling. Retry with the same key. |
 | `gem_release_address_pending` | 503 | A Gem link move waits for the new Release's address. Nothing changed. Retry with the same key after a few seconds. |
 | `share_replay_in_flight` | 409 | The same key is still running. Retry with the same key. |
-| `role_changed` | 409 | Someone changed the entry's Gem role since you read it. `details.current_gem_role_key` holds it. |
-| `role_not_published` | 422 | The Gem role is not in the Version the share serves. |
-| `personal_caller_required` | 403 | The op belongs to a person, not a key or a Gem. |
-| `key_creator_inactive` | 403 | The workspace key's maker left or was deactivated. |
+| `link_roles_retired` | 409 | A share gives no Gem role. Give it on the Gem's Users tab or with `gem_sign_in`. |
+| `personal_caller_required` | 403 | The op belongs to a person, not a Gem. |
 
 ## Removed ops
 

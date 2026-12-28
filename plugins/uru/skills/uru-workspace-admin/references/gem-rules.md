@@ -7,12 +7,14 @@
 - [Link rules](#link-rules)
 - [Pause every anyone link](#pause-every-anyone-link)
 
-A workspace Owner or Admin sets the Gem rules of the workspace on the screen:
-Settings > Workspace > Gems. Only Owners and Admins
-see them there; an Auditor reads them in the workspace settings on the Audit
-page. No MCP operation or
-CLI command changes them. If the person asks you to change a rule, tell them
-where the setting is.
+A workspace Owner or Admin sets the Gem rules of the workspace in Settings >
+Workspace > Gems, or asks you to do it. Read them with `gem_query`
+`op="admin_rules_show"`: any member can, and `can_change` says whether the
+person may change them. Change them with `gem_control_plane`
+`op="admin_rules_save"` and only the rules to change (CLI: `uru gems
+admin-rules show` and `save`). Only an Owner or Admin can save, and only when
+the person asks. An Auditor reads the first three approval rules in
+the workspace settings on the Audit page, and no other Gem rule.
 
 ## Approval rules
 
@@ -27,8 +29,9 @@ approves it for that Gem:
 | Approve before a Gem uses a new account | A connected account that the Gem does not use yet |
 | Approve before a Gem calls a new outside host (`approve_hosts`) | A preview or Release whose server code calls an outside host (uru.json `outboundHosts`) that no earlier Release of the Gem called. Each host is one request, so the admin sees the Gem's host list. A revoke takes effect at the Gem's next deploy |
 
-The Owner or Admin decides each waiting request in the same screen section.
-A decision writes an activity row.
+The Owner or Admin decides each waiting request in the same screen section, or
+with `gem_control_plane` `op="approval_decide"`. Decide a request only as the
+person says. A decision writes an activity row.
 
 ## What a builder sees
 
@@ -47,11 +50,16 @@ approval, do the same write again.
 - New Gem shares start as: `Anyone with the link`, `This workspace`, or
   `Only people added`. This is the general access a new Share gets when the
   writer names none.
+- Gems as Mac apps (`mac_apps`): whether members may install a Gem as an app
+  in Uru Desktop.
 
 ## Pause every anyone link
 
 An Owner or Admin can pause every anyone link of the workspace's Gems at
-once, for example after a leak, and resume them later. The screen lists
-earlier pauses and how many links each one restored. A pause and a resume
+once, for example after a leak, and resume them later, on the screen or with
+`gem_control_plane` `op="anyone_links_pause"` and `op="anyone_links_resume"`
+(CLI: `uru gems anyone-links pause` and `resume`). The screen lists
+earlier pauses and how many links each one restored. A pause also sets the
+anyone link rule to `Off` until the resume. A pause and a resume
 each write an activity row (`gem_anyone_links_paused`,
 `gem_anyone_links_resumed`).

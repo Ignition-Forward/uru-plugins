@@ -50,7 +50,8 @@ and `uru <command> --help` shows one. Add `--json` for output a program reads.
 - `uru push` uploads local source with compare-and-set against the lock. When
   Current moved since your pull, it refuses. Pull, join the other change,
   and push again. Generated folders, `node_modules`, version control files
-  and local env files are not sent.
+  and local env files are not sent. With no changed file it sends
+  nothing, and `--force` still sends.
 - A Gem with a Git source refuses `uru push`. Change the repository instead
   ([Git source](git-source.md)).
 

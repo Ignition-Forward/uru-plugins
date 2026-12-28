@@ -9,6 +9,7 @@
 - [Size rules](#size-rules)
 - [Pictures, fonts, and other files a Gem serves](#pictures-fonts-and-other-files-a-gem-serves)
 - [Full-stack applications](#full-stack-applications)
+- [A PIN inside a Gem](#a-pin-inside-a-gem)
 - [Tests and lint](#tests-and-lint)
 - [SDK and named storage](#sdk-and-named-storage)
 - [Reading back a file the user uploaded](#reading-back-a-file-the-user-uploaded)
@@ -360,6 +361,50 @@ requires a normal build file.
 Keep browser code free of credentials. Put privileged work behind server
 functions, actions, jobs, or approved bindings.
 
+To keep a whole Gem behind a code, never write your own check: use the
+[passcode of the Gem or an Uru sign-in](shares-and-links.md), which limit wrong
+tries.
+
+Each person who opens the Gem can read all of its browser code, also the parts
+that their role does not show. So keep the names and the role keys of clients
+out of it: a list such as `['client_acorn', 'client_birch']` tells each client
+who the others are. Keep that list in server code, and send the page only what
+this viewer may know.
+
+Where the Gem has a dark mode, use the color variables of its stylesheet for
+text, backgrounds and lines. A fixed color, such as `#1f2937` for text, can't
+be read on the other background. Look at each page in light and in dark.
+
+## A PIN inside a Gem
+
+Some codes belong inside a Gem: a staff PIN on a shared tablet, or a pickup code
+for an order. Check one only in server code, and only inside
+`uru.tries.check` (SDK 3.4.0). Uru counts the wrong tries and stops a guesser;
+you choose no numbers.
+
+```ts
+const uru = createUruServerContext(env, { request });
+const answer = await uru.tries.check({ name: 'staff-pin', of: staff.id }, () => pinIsRight(staff, pin));
+if (answer.result === 'stopped') return { message: `Too many wrong tries. Try again in ${Math.ceil(answer.retryAfterSeconds / 60)} minutes.` };
+if (answer.result === 'wrong') return { message: `That PIN is not right. ${answer.triesLeft} tries left.` };
+```
+
+- `name` is fixed text. `of` is the id of the person or thing the code belongs
+  to: find that row first, and never pass an id that a visitor made up.
+- For one code that everybody shares, leave `of` out and use six digits or more.
+- Read the row and the stored code before the call: if your own check throws,
+  the try stays counted.
+- If Uru can't count, the call throws and your check does not run: show "Try
+  again in a minute".
+  Never check the code without the call, also not with an older SDK or when the
+  error is `gem_code_tries_off`. Tell the person that Uru can't protect the PIN
+  yet, and use the Gem's passcode or sign-in.
+- Call it in the server code that answers the page. In a server function that
+  Uru calls, in a job and with `createUruGemContext` it throws
+  `viewer_not_proved` for visitors.
+- A Gem that anyone can open needs `roles` in `uru.json`, or Uru can't name the
+  visitor to the server code.
+
 ## Tests and lint
 
 The TanStack starter has one check command: `bun run check`. It builds the app
@@ -514,7 +559,7 @@ Binder.
 
 ### Move a Gem off an old database path
 
-Where the switch `gem_outside_db_move` is on, an editor moves a Gem off a Gem
+Where the switch `gem_outside_db_move` is on (it is off in Production today), an editor moves a Gem off a Gem
 Supabase connection, a Dataset outside source or a database login in a Gem
 secret: `POST /api/platform/gems/<gem-id>/outside-databases/move`.
 
@@ -524,7 +569,10 @@ secret: `POST /api/platform/gems/<gem-id>/outside-databases/move`.
 - `{"mode":"apply","source":{"kind":...,"ref":...},"user":...,"password":...}`
   creates the connector record from the plan. It refuses a plan with a
   blocker: `write_path` means the old path writes, and the connector only
-  reads, so stop and tell the person. It never changes the old path.
+  reads, so stop and tell the person. `row_rule` means a row rule limits the
+  rows each person sees and the connector has no row rules: keep the old path,
+  and never remove the rule on your own to pass the plan. It never changes the
+  old path.
 - `{"mode":"undo","moveId":...}` takes out what apply created.
 - Do not remove the old path or its secret. The owner sets its end date.
 

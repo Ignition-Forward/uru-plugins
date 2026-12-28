@@ -112,13 +112,15 @@ await uru.tables.write({
       "match": { "all": [{ "column": "client", "in": {
         "table": "client_people",
         "column": "client",
-        "viewer": { "column": "email", "is": "email" },
-        "where": [{ "column": "active", "equals": { "value": true } }]
+        "viewer": { "column": "email", "is": "email" }
       } }] }
     }
     ```
-    To add or remove a person, add or change a row of the list: no rule change
-    and no Publish. `viewer.is` is `email` or `user_id`. `client` is a `text`
+    To give a person a client's rows, or take them away, add or delete a row of
+    the list: no rule change and no Publish. An optional `where` beside
+    `viewer`, a list such as
+    `[{ "column": "season", "equals": { "value": "2027" } }]`, uses only
+    some rows of the list. `viewer.is` is `email` or `user_id`. `client` is a `text`
     or `uuid` column in both tables, never a link field, and holds a key that
     never changes. An empty value opens nothing. The list stays closed to the
     viewer. Its rows need their own rule, and a rule that lets people add,
@@ -126,6 +128,7 @@ await uru.tables.write({
     joining, such as a manager role. Jobs (`gem`) and
     `link_visitor` cannot use a people list. Give the team its own rule, such
     as `"all_rows"` for `member`, so nobody on the team is locked out.
+    See [what this list may hold](#a-people-list-says-which-rows-never-which-role).
   `remove_named_row_rule` takes `table`, `artifactId` and `name`, also while
   the switch is off, so turning the switch off never leaves a rule you cannot
   take away. A rule for `gem` or an outside viewer kind is checked like an
@@ -146,11 +149,31 @@ await uru.tables.write({
   published limits (tables, fields, rows, calls per second, time limits) are
   numbers at `GET /api/platform/workspace-tables/limits`.
 - Pages: a read answers `{ rows, next }`. Send `next` as `after`, with the
-  same `table`, `where` and `orderBy`, to read the rows after the page; `next`
-  is null on the last page. Rows come in the `orderBy` order and then by `id`,
-  so no row is skipped or read twice, past 1000 rows too. A `next` from
+  same `table`, `where`, `search` and `orderBy`, to read the rows after the
+  page; `next` is null on the last page. Rows come in the `orderBy` order and
+  then by `id`, so no row is skipped or read twice, past 1000 rows too. A `next` from
   another read fails with `workspace_table_bad_cursor` (422). Row rules apply
   on every page.
+- Search: `search: { text, columns }` on a read or an aggregate looks in the
+  whole table, not only in the rows a page has loaded. Every word of `text`
+  (at most 200 characters) must be in the named columns, in any order and any
+  letter case.
+
+  ```ts
+  const search = { text: 'north late', columns: ['title', 'client', 'amount'] };
+  const { rows } = await uru.tables.read({ table: 'orders', search, limit: 25, offset: 50 });
+  const { groups } = await uru.tables.aggregate({ table: 'orders', search, aggregates: { found: { op: 'count' } } });
+  ```
+
+  Row rules apply first, so a search never finds or counts a row the viewer
+  may not read. Name only columns that the app shows this viewer: a match
+  tells them that the value is there. Text, choice and number columns only;
+  another column fails with `workspace_table_bad_search` (422). `offset` (at
+  most 100000) skips rows for a list with page numbers. Where the switch
+  `gem_table_search` is off (it is off in Production today), the call fails with `workspace_table_search_off`
+  (404): `gem_query` with `op: "features"` says whether it is on.
+  In a Gem from the template whose `~/template/uru/data` has `tableList`, use
+  that with the `DataTable`: it does the search, the filters and the pages.
 - Totals: `uru.tables.aggregate` counts, sums and groups rows in the database,
   so a report does not read every row into Gem code. Row rules decide which
   rows count.
@@ -193,9 +216,16 @@ await uru.tables.write({
   version now. Read again and send a new `batchKey`. A retry with the same
   `batchKey` and steps within 24 hours returns the first result
   (`replayed: true`) and saves nothing again; the same key with other steps
-  fails with `workspace_table_batch_key_reused`. At most 100 steps and 1000
-  rows. A table made before row versions refuses a change or delete in a batch
-  (`workspace_table_not_versioned`).
+  fails with `workspace_table_batch_key_reused`. So each batch needs a key of
+  its own, also when one button saves twice, such as a file and then a request:
+  make two keys. At most 100 steps and 1000 rows. A table made before row versions refuses a change or delete in a batch
+  (`workspace_table_not_versioned`). A rule with only `insert` is enough to
+  add rows, in a write and in a batch: the batch answers the id of each new row,
+  with `version: null` when the viewer may not read it. A change or a
+  delete also needs `read`. A link needs `read` and `update` on the row, and
+  `read` on the linked row. The text of a 403 names the action, the table and
+  the kind of caller that no rule covers. A job runs as `gem`: when it fails
+  with 403, read its error log and give `gem` its own rule.
 - Read, then write, with no other call in between . A `read` step reads the stored fields
   of at most 100 rows under the row rules, and `lock: 'update'` keeps them
   locked until the batch ends. Later steps use what it read through
@@ -263,6 +293,30 @@ await uru.tables.write({
 - Make or change a table with the Agent tool `workspace_tables`, never from
   Gem code. The declaration belongs to the Version: add it, save, and publish
   a new Version.
+
+### A people list says which rows, never which role
+
+A people list is a table that a row rule reads, such as `client_people` with
+an email and a client. It answers one question: which clients, teams or
+departments does this person work with?
+
+- It may hold the person's email and the client, team or department. A
+  profile, such as a phone number or a job title, is also fine.
+- It never holds a role, an admin mark, or an active mark that decides who
+  may come in. Uru takes these only from its own people list. See [one list of roles](viewer.md#one-list-of-roles).
+- The rule that reads it can be in `uru.json` where `gem_declared_people_rules`
+  is on: the list is a table of the same `tables` block with `rules` of its own.
+  Elsewhere the tables stay closed, and a workspace owner or admin sets the rule
+  with `set_named_row_rule` when the table is live.
+- Where one email belongs to one client, declare a `unique` index on the email.
+  Without it, two rows give one person the rows of both clients.
+- Only staff may change it. Someone who can add a row for themselves can give
+  themselves a client's rows. Uru checks this at each write: while
+  a role is one that people get by joining, its writes to the list are refused
+  (`workspace_table_refused`). A person who joined with the role keeps it when
+  the join role changes back, so first look at who holds it.
+- A person who is removed on the Gem's Users tab can't come in, whatever this
+  table says. Their row here may stay.
 
 ## Change a table
 
@@ -473,8 +527,8 @@ reload. Uru sends a notice that says the table changed; it never carries a
 value. The page then reads the rows again through the normal read, so row
 rules decide what it sees.
 
-- It needs the release switch `dataset_live_updates` for the workspace. While
-  it is off, the call fails with 404 `workspace_table_live_off`: load the rows
+- It needs the release switch `dataset_live_updates`, which only some
+  workspaces have in Production today. While it is off, the call fails with 404 `workspace_table_live_off`: load the rows
   again on a timer or a button. `gem_query op="features"` says if it is on.
 - It works on a published Version. A preview reads draft tables, which send no
   notices, so it fails with `workspace_table_live_preview`.
@@ -508,7 +562,8 @@ rules decide what it sees.
   `@uru-intelligence/app`.
 - A stream opens only on a table where this Gem has its own row rule
   (`workspace_table_no_row_rule`, 403, otherwise).
-- With the release switch `gem_table_live_rows` on for the workspace, every
+- With the release switch `gem_table_live_rows` on for the workspace (only some
+  workspaces have it in Production today), every
   row rule works, and each viewer hears only of their own rows. Uru checks
   each change as the viewer, under the viewer's own row rules: a notice goes
   out only when a changed row is visible to the viewer now, or was visible
@@ -698,10 +753,17 @@ code. The block is the end state, not a list of steps:
   that the block no longer lists, when a person deleted a column or renamed a
   choice that the Version uses, when the code and a person both changed a
   default value, and when rows that exist need a value in a new required field.
-  It also asks who sees which rows of a table that the Gem uses for the first
-  time (`rule:<table>`: `declared:<code>` for the `rules` of uru.json, `own`, `email:<column>`, `all` or `nobody`). `suggested`
+  It also asks who sees which rows of each table that the Gem uses and has no
+  rule for (`rule:<table>`: `declared:<code>` for the `rules` of uru.json, `own`, `email:<column>`, `all` or `nobody`). `suggested`
   names the answer that the screen selects first; `own` is the rows that the
   person added, and then the Gem's jobs see and change no rows of the table.
+  `own` and `email:<column>` count for workspace members and for each person who
+  signs in to the Gem itself, also from outside the workspace; with an email
+  answer such a person only reads. `all` counts for workspace members, the Gem's
+  jobs and the App admins of the Gem. After `nobody`, Uru does not ask again.
+  `op=release_create` does not wait: it returns the same questions in
+  `data_plan`, and the Gem shows no rows of the table until a person answers
+  them in a publish of that Version.
   Put each question to the person who publishes; do not choose for them. Then
   publish the same `version_id` again with `data_answers`, for example
   `{"rename:clients.client_email": "email", "fill:clients.region": "North"}`.
@@ -731,6 +793,11 @@ code. The block is the end state, not a list of steps:
   index refuses a write that repeats the values of any row, also a row the
   viewer cannot see, so keep it to values that do not tell about other rows.
   Row rule columns get an index without a declaration.
+  In an `email` field, and in the column that a people list reads as the
+  email, `Ann@x.com` and `ann@x.com` are the same value, as they are for the
+  sign-in. When rows hold both, the publish or the rule change stops with
+  `workspace_table_email_twins` and names the rows. Uru never merges them: ask
+  the person which row is right.
 - Where table constraints are on for the workspace, a field declares its
   rules with `onDelete`, `checks` and `default` (see
   [Change a table](#change-a-table)):
@@ -779,13 +846,39 @@ code. The block is the end state, not a list of steps:
   and never for `window.uru.tables` calls of the page (see
   [Tables from the Gem's page](#tables-from-the-gems-page)). Save
   refuses a rule that names a field or a role that the Version does not
-  declare, a people list, and rules of more than 2000 characters in plain words. `rules` does
+  declare, and rules of more than 2000 characters in plain words. `rules` does
   nothing for a table that is or was live, that a `rename_table` step renames, or whose
   rule a copied Gem takes from its source. Change those rules with
   `set_named_row_rule`. A rule with a new name does not replace the old one:
   remove the old name with `remove_named_row_rule`. The Gem page shows and
   removes every rule, but writes only rules for one kind of viewer and at
   most one role.
+- A rule in `rules` may read a [people list](#workspace-tables) where
+  `gem_declared_people_rules` is on (`gem_query op="features"`). Declare the
+  list in the same `tables` block, with `rules` of its own. A rule that lets
+  people change the list must name `roles`, and never the default role. Give the
+  list a unique index on its email and client together, or on the email alone
+  when one person has one client:
+
+  ```json
+  "client_people": {
+    "fields": { "name": { "type": "title" }, "email": { "type": "email" }, "client": { "type": "text" } },
+    "indexes": [{ "fields": ["email", "client"], "unique": true }],
+    "rules": [{ "name": "Admins", "appliesTo": ["app_user"], "roles": ["admin"], "actions": ["read", "insert", "update", "delete"], "match": "all_rows" }]
+  },
+  "projects": {
+    "fields": { "name": { "type": "title" }, "client": { "type": "text" } },
+    "rules": [{ "name": "Clients", "appliesTo": ["app_user"], "actions": ["read"], "match": { "all": [{ "column": "client", "in": {
+      "table": "client_people", "column": "client", "viewer": { "column": "email", "is": "email" }
+    } }] } }]
+  }
+  ```
+
+  The first Publish asks one question for the list and all the tables that read
+  it (`rule:<list>`, answer `people:<code>` or `nobody`). Where the switch is
+  off, these tables stay closed in a preview and after a Publish, and the answer
+  says so: set the rules with `set_named_row_rule`. A later Version does not
+  change rules that are set.
 - Declaring a table opens no live rows to the Gem. Its first row rule is set at
   Publish or by a workspace owner or admin (see
   [Workspace tables](#workspace-tables)).

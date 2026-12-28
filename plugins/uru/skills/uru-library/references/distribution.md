@@ -92,7 +92,7 @@ the next week.
 ## Callers
 
 A person reads every item they sent by name. A thread token reads only the
-items in its workspace. A workspace API key or a Gem token is refused with 403
+items in its workspace. A Gem token is refused with 403
 `personal_caller_required`.
 
 ## Examples

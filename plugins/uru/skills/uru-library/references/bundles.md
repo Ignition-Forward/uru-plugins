@@ -65,8 +65,10 @@ access to the items. To edit an item, a person needs a share of that item.
   `share_add_people` and `share_move_person` on a Bundle carry
   `role_meaning` with these words, and a `dry_run` report names the role
   and says the same in `lines`.
-- Everyone the Bundle is shared with can open its items at once, including
-  items added later. `items_add` sends no email.
+- A Viewer can open the items of the live Version. An item added later opens
+  for Viewers only after `version_save` and `publish`. An Editor can open it
+  at once. A removed item closes for Viewers at once. `items_add` sends no
+  email.
 - A Gem in a Bundle opens as a view-only Gem link. It runs with what the Gem
   holds, as the person who put each one in. A Gem with no ready Version reads
   `openMode: "not_ready"` until its first Version is ready.
@@ -177,7 +179,7 @@ and the answer says whether you can share the item into one.
 | `create` | `bundles.create` | Create a Bundle: a pack of files and other Library items from different folders, to share as one. | `name`, `idempotency_key` |
 | `update` | `bundles.update` | Rename a Bundle or change its description. | `bundle`, `name` or `description` |
 | `delete` | `bundles.delete` | Delete a Bundle. The items stay in their folders. | `bundle` |
-| `items_add` | `bundles.items_add` | Add items you can share to a Bundle. Everyone with access to the Bundle can open them at once. | `bundle`, `items` |
+| `items_add` | `bundles.items_add` | Add items you can share to a Bundle. Editors can open them at once, Viewers after a publish. | `bundle`, `items` |
 | `items_remove` | `bundles.items_remove` | Remove items from a Bundle. The items stay in their folders. | `bundle`, `items` |
 | `items_reorder` | `bundles.items_reorder` | Put the items of a Bundle in a new order. | `bundle`, `order` |
 | `version_save` | `bundles.version_save` | Save the list as it is now as a new Version. | `bundle`, `idempotency_key` |
@@ -189,7 +191,8 @@ and the answer says whether you can share the item into one.
 - `create` takes `description`, `folder_path` (a folder of this workspace you
   can edit; the Library root when left out), and `items` in order.
 - `items_add` answers `added`, `already`, `refused`, and `reachedPeople`
-  (how many people can now open the added items). Each refused item has a
+  (how many named people outside your Team the Bundle is shared with; Viewers
+  get the added items after the next publish). Each refused item has a
   `reason`: `not_shareable` (you can open it but not share it), `folder`,
   `collection` (a Bundle), `trashed`, `other_workspace`, or `not_found`.
 - `items_remove` answers `removed` and `notMembers`.
@@ -202,7 +205,7 @@ In an Uru thread these ops ask the person first, with this text:
 
 | Op | The question |
 | --- | --- |
-| `items_add` | Gives everyone the Bundle is shared with access to these items. |
+| `items_add` | Adds these items to the Bundle. Its Editors can open them now, and its Viewers after the next publish. |
 | `items_remove` | Removes items people may still be opening. The items stay in their folders. |
 | `delete` | Deletes a Bundle other people may still be opening. The items stay in their folders. |
 | `publish` | Changes what everyone the Bundle is shared with gets: they get this Version. |
@@ -290,7 +293,7 @@ in Uru gets `needs_person`.
 ## Callers
 
 A person and a thread token read and change Bundles in the call's
-workspace. A workspace API key reads only. A Gem token is refused with 403
+workspace. A Gem token is refused with 403
 `personal_caller_required`.
 
 ## Old names

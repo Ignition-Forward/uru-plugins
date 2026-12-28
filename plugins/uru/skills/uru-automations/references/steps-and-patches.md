@@ -263,7 +263,7 @@ label, a folder or a Dataset.
 ## Check a patch before you apply it
 
 - It is for the workflow you mean, with the `base_version` you read.
-- Every node type is one of the ten.
+- Every node type is one of the six.
 - `data.triggers` still holds the triggers that were there.
 - Every new Agent step has a task or a skill, and one Agent at most.
 - Every id came from a tool answer.

@@ -393,7 +393,7 @@ Uru checks the start before the job runs:
 
 - The person must be a viewer Uru checked: a signed-in member in Uru, a Share
   visitor, a visitor of a link-shared page, a person signed in with the Gem's
-  own sign-in, or the viewer of a hosted Gem request. An Agent, an API key, a
+  own sign-in, or the viewer of a hosted Gem request. An Agent, a
   schedule or a job cannot press a button (`403 button_viewer_required`). A
   hosted request with no valid viewer token fails with `401 viewer_not_proved`.
 - The viewer's role must allow the job (`roles[].jobs`) and must read the

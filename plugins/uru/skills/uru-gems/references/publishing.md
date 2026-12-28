@@ -312,7 +312,7 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`,
 | GS-W4 | Visitor text goes into raw HTML in a browser file | Warning |
 | GS-W5 | A secret value goes to a log in a server file | Warning |
 | GS-I1 | A declared secret that no server file reads | Info |
-| GS-W6 | A viewer role this Version removes is still held by Share entries (people, domain entries or audiences). The next step names the default role to move them to with `shares.gem_role_move` | Warning |
+| GS-W6 | A viewer role this Version removes is still held by Share entries (people, domain entries or audiences). A share gives no role now, so set those people's roles on the Users tab. Keep the role in `uru.json` while an email domain or an access level holds it | Warning |
 | GS-W8 | The Gem declares `workspaceTables`, but no row rule names it, so every table call gets no rows | Warning |
 | GS-W7 | A Gem with `roles`: a viewer role reaches an action or job that runs on a bound account (`toolRole`) only through `"all"` in its `actions` or `jobs`, so no viewer role names it. One finding for each role and kind. It never stops Publish | Warning |
 | GS-W9 | A setting value (live, test or uru.json default) looks like a key or token. The finding names the setting and which value, never the value. It never stops Publish | Warning |
@@ -322,6 +322,7 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`,
 | GS-W13 | The Version has `tableSteps`: the finding lists each table and field that its Release renames, retires or fills, so the person who publishes sees them. It never stops Publish | Warning |
 | GS-W14 | No viewer role can use a linked Dataset directly. Give access only to roles that need it. Keep data for jobs private. This warning does not stop Publish. | Warning |
 | GS-W15 | A package with a known high or critical security fault that the app uses, or a package that is itself harmful. The next step names the version that repairs it. It never stops Publish | Warning |
+| GS-W16 | A Gem with server code asks each person to sign in (`auth.providers`) and names no `auth.signInPath` and no `auth.publicPaths`. Nobody can sign in to it, its owner included. It never stops Publish | Warning |
 | GS-I2 | A Published viewer role that this Version widens (new queries, actions, jobs, Datasets, storage or bound tools) | Info |
 | GS-I3 | A Published viewer role that this Version narrows, and each role of a Gem that had no roles (everyone had full access) | Info |
 | GS-I4 | A Link pinned to an older Version still has a viewer role this Version removes | Info |
@@ -462,9 +463,11 @@ Roll back button. To roll it back for a person who asks, publish
 `base_version_id` with `version_publish`, as for any Roll back. Uru does not
 update that Gem again until a newer Version is published.
 
-Restore copies an old Version into Current as a new Edit so it can be changed.
+Restore copies an old Version into Current and saves it as a new Version, so
+do not save it again.
 It never reopens or mutates the historical Version. It moves no Share. To put
-the restored state in front of every Share that follows the Gem, publish it.
+the restored state in front of every Share that follows the Gem, publish the
+new Version when its build is ready.
 
 Neither one changes data. Roll back moves code only. When the person also
 wants the Gem's data as it was, offer the data restore as its own step, and
@@ -552,7 +555,8 @@ that give the Gem a row rule. A table renamed after that Release shows under
 its current name, and the restore uses the current table and field names: it
 puts rows back, never names. It is never part of Roll back. Only an owner or
 editor of the Gem runs it, and only where the workspace switch
-`gem_table_restore_point` is on (`gem_table_restore_point_off`, 403).
+`gem_table_restore_point` is on (`gem_table_restore_point_off`, 403). Only some
+workspaces have it in Production today.
 
 1. Call `gem_query op="table_restore_plan"` with the Gem and `at`, an ISO date
    and time with its zone. It changes nothing. `window` gives the `earliest`
@@ -604,7 +608,7 @@ tables after the restore: say so before you run it.
 Use this when someone saved a password, a key or a person's details in a Gem
 and it must leave every saved Version. Restore and Roll back cannot do it.
 Only the Gem owner or a workspace admin can remove text, and the workspace
-switch `gem_private_text_removal` must be on (`gem_text_removal_off`, 403).
+switch `gem_private_text_removal` must be on (`gem_text_removal_off`, 403). It is off in Production today.
 
 1. Call `gem_query op="text_removal_preview"` with the Gem and `texts`: 1 to
    20 texts, each exactly as it appears, 4 to 1000 characters. It changes

@@ -44,8 +44,8 @@ and `result.diagnostics` of `call_action`, `call_query` and `job_start`, and
 
 Execution approval is separate from offering a Gem task as a tool. An
 approved tool lets a person call a task; in an Uru chat, the workspace policy
-can still require approval of each call. Outside Uru chat (an API key, the
-command line or an outside MCP client) no call asks for approval. An Agent
+can still require approval of each call. Outside Uru chat (the command
+line or an outside MCP client) no call asks for approval. An Agent
 can request approval but cannot approve its own action.
 
 If a call pauses for approval, wait for the person. Never repeat a write

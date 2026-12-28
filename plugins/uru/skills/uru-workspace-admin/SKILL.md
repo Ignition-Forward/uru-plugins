@@ -20,8 +20,8 @@ sharing one item, read `uru-library`. For building a Gem, read `uru-gems`.
 - Most admin changes happen only on the screen, by a signed-in person. A tool
   reads the state, or answers a link to the screen where the person confirms.
   Give the person that link. Do not say that you made the change.
-- No tool, CLI command or API key changes Workspace instructions,
-  Organization instructions, Gem rules or roll-up grants, or gives a role.
+- No tool or CLI command changes Workspace instructions,
+  Organization instructions or roll-up grants, or gives a role.
   The one exception is an invitation: its role (admin, member or viewer)
   starts when the person opens the email link and joins.
 - No tool deletes an account. Deleting an account stays on the screen.
@@ -107,7 +107,9 @@ page of the workspace tab.
 | Own accounts in Gems | Settings > Workspace > Gems | `rules` `op=viewer_accounts_set` | `uru rules viewer-accounts on`, `off` |
 | Account offers and adoptions | Integrations > Approvals | `connections` `op=offer_answer`, `adoption_answer` | `uru connections offer answer`, `adoption answer` |
 | A Bundle's levels | Bundle > Settings | `bundles_query` `op=settings_get`; `bundles` `op=settings_set` | `uru bundles settings get`, `uru bundles settings set` |
-| Gem rules | Settings > Workspace > Gems | none | none |
+| Gem rules | Settings > Workspace > Gems | `gem_query` `op=admin_rules_show`; `gem_control_plane` `op=admin_rules_save` | `uru gems admin-rules show`, `uru gems admin-rules save` |
+| Pause every anyone link | Settings > Workspace > Gems | `gem_query` `op=anyone_link_pauses`; `gem_control_plane` `op=anyone_links_pause`, `anyone_links_resume` | `uru gems anyone-links pauses`, `pause`, `resume` |
+| Gem approval requests | Settings > Workspace > Gems | `gem_query` `op=approvals_list`; `gem_control_plane` `op=approval_decide` | `uru gems approvals list`, `approve`, `deny`, `revoke` |
 | Gem parts list | Gem page, Advanced tab | `gem_query` `op=parts_list` | `uru gems parts` |
 | Who pays for chat turns | Settings > You > Chats and approvals | `platform_settings_query` `op=payer_get`; `platform_settings` `op=payer_set` | `uru workspace payer get`, `uru workspace payer set --data '{"mode":"uru_credits"}'` |
 | Spending limits | Settings > Organization > Plan and billing | `platform_settings_query` `op=limits_get`; `platform_settings` `op=limits_set` (Owner) | `uru workspace limits get`, `uru workspace limits set --data '{...}'` |
@@ -115,7 +117,7 @@ page of the workspace tab.
 | Invitations | Settings > Workspace > People | `platform_settings_query` `op=invitations_list`; `platform_settings` `op=invitations_create`, `invitations_resend`, `invitations_revoke` | `uru workspace invitations list`, `create`, `resend`, `revoke` |
 | Delete an account | Settings > You > Profile, Delete account | none (screen only) | none |
 | Hand-over and setup | Hand-over and guided setup screens | `workspace_setup` (link only) | `uru workspace <op>` |
-| Organization instructions | Settings > Organization > Instructions | `organization_instructions` (read) | `uru workspace organization_instructions` |
+| Organization instructions | Settings > Organization > General | `organization_instructions` (read) | `uru workspace organization_instructions` |
 | Roll-up reads | Settings > Organization > Workspaces > Shared for reading | none | none |
 | End a client workspace | Settings > Organization > Workspaces | `workspace_end` `op=status`, `request`, `cancel`; `approve` (link only) | `uru workspace end-status`, `end-request`, `end-cancel`, `end-approve` |
 

@@ -21,7 +21,7 @@ records how its address first reached the list (`source`):
 
 | `source` | When |
 | --- | --- |
-| `named_share` | The person named someone on a share, of any kind and any role. A share made with a workspace API key adds the contact to the key's maker. |
+| `named_share` | The person named someone on a share, of any kind and any role. |
 | `library_invite` | An older Library visitor invite the person sent. |
 | `verified_code` | Someone proved an email code on the person's anyone link, with an address the person typed in the link's allowlist. |
 | `manual` | The person added it with `create` or `import`. |
@@ -128,8 +128,8 @@ In an Uru thread these ops ask the person first, with this text:
 - A person holds at most 20,000 contacts. An Agent adds at most 1,000 contacts
   for one person in a day (`contacts_import_daily_limit`).
 - A thread token reads and changes the person's whole list.
-  `captured_in_workspace_id` may name only its workspace. A workspace API key
-  or a Gem token is refused with 403 `personal_caller_required`.
+  `captured_in_workspace_id` may name only its workspace. A Gem token
+  is refused with 403 `personal_caller_required`.
 
 ## My other addresses
 

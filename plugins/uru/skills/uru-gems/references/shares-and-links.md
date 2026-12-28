@@ -46,7 +46,9 @@ Share a Gem with one client:
 - Each of the `rows` of `gem_list` has `id` (send it as `row_id`), `kind`
   (`person`, `contact`, `workspace`, `organization`), `role` (`owner` on the
   owner's own row, `editor`, `viewer`), `version` (null: the newest
-  published), `expires_at`, `paused_at`, `added_at`, `added_by` (`user_id`
+  published), `expires_at`, `paused_at`, `app_refusal` (`removed` or
+  `blocked` when the people list of the Gem's own sign-in refuses the person;
+  else null), `added_at`, `added_by` (`user_id`
   and `name` of who added the row; null for the owner row and older rows),
   and `source_company` when a company added it. `general` has `access`,
   `passcode`, `ask_email`, `read_receipts`, `allow_questions`,
@@ -59,7 +61,7 @@ Share a Gem with one client:
   the Organization can only view, and needs General access `restricted`.
   Optional: `version_id` (null: the newest published), `expires_at`,
   `notify` (default true: each new person gets one email), and `message`, which
-  goes only in the emails of the first call that adds a Viewer, or an Editor.
+  only the people and workspaces of this call see.
 - A Viewer types an email code that Uru sends to the address on the list. They
   need no Uru account. An Editor signs in to Uru.
 - `gem_list_change` takes `row_id` and any of `role`, `version_id`,
@@ -67,10 +69,14 @@ Share a Gem with one client:
   change of a person keeps their Version and end date and sends no email.
 - `gem_list_remove` takes `row_id`. The owner row cannot be removed.
 - `share_create` with `people` also adds those people to the list. It takes
-  `people`, `kind`, `version`, `expires_at`, `notify`, `message` and
-  `gem_role_key`, and nothing else on a Gem. It is refused
-  (`share_invalid`) with no `people`, with an `audience` that opens the Gem,
-  or with a passcode or an email allowlist: use the `gem_list` ops for those.
+  `people`, `kind`, `version`, `expires_at`, `notify` and `message`.
+  A share gives no Gem role: give one on the Users tab or with `gem_sign_in`.
+- `share_create` with an `audience` changes the same list of a published Gem.
+  `workspace_ids` or `organization` adds those rows as Viewers. `anyone` with
+  `gate` `none` or `passcode` sets General access to Anyone, which needs the
+  person's clear yes. It is refused (`share_invalid`) with an email code or an
+  email allowlist, and for Anyone with a pinned Version or an end date: use the
+  `gem_list` ops for those.
 - Teams and email domains are not list rows. Add the people, a company's
   contacts or a workspace instead.
 
@@ -97,11 +103,14 @@ With `anyone`, two checks can come first, alone or together:
 
 - `passcode` (at least 6 characters): null clears it, and leaving it out keeps
   it. Uru never emails a passcode; the owner sends it.
+- To keep a Gem behind a code, use this `passcode` or an Uru sign-in. Never
+  write your own PIN or password check for that. Uru can't tell a wrong try
+  there from a page request, so one person can try it hundreds of times a
+  minute. For a code inside a Gem, see [A PIN inside a Gem](authoring.md#a-pin-inside-a-gem). Uru allows 5 passcode tries a minute from one network, and
+  also limits wrong tries for the whole Gem.
 - `ask_email` true asks each visitor for an email before the Gem opens; false
   turns it off, and leaving it out keeps it (CLI `--ask-email` or
   `--no-ask-email`). Uru does not check the address, so it is not a proof of who they are.
-
-A workspace key may not open General access or turn the email ask off.
 
 The same op sets the settings for everyone. They cover the whole Gem, work
 with `restricted` and `anyone`, and leaving one out keeps it. Each works before

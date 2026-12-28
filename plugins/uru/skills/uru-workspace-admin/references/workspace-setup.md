@@ -37,9 +37,7 @@ Library items, Gems and workflows to other members. Use `workspace_setup`
   stopped and which steps finished; Try again, or confirming the same link
   again, continues it and makes no second workspace. Give each builder
   `builder_sign_in` (`uru link --workspace <id>`), to run in the client's
-  project folder. While the release switch is off it answers
-  `client_workspace_setup_off`: use `setup_link`, then `gems.copy` for each
-  Gem.
+  project folder.
 
 These ops change nothing. Only a person at the keyboard creates a workspace,
 sends an invitation or hands work over. A hand-over never moves an account or
@@ -53,5 +51,5 @@ Workspace instructions are not a Library item. They are one text per
 workspace, in Settings > Workspace > General. Workspace Owners
 and Workspace Admins write them in Uru; every member can read them. Every chat
 and workflow run of the workspace reads them under `## Workspace
-instructions`. No tool, CLI command or API key can change them: if a person
+instructions`. No tool or CLI command can change them: if a person
 asks you to change them, tell them where the setting is.

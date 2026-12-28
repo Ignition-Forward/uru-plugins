@@ -166,8 +166,9 @@ current access with `sharing_query op="item_shares"` before you widen it.
   Only people who can change the sharing see who has the item: every other
   read of its people answers 403, so tell the person to ask the owner.
   Folders and Bundles follow the same rule.
-- A folder or Bundle share shares everything inside it, and the items
-  added later. A Gem inside opens as a view-only Gem link and runs with what
+- A folder share shares everything inside it, and the items added later. A
+  Bundle share gives a Viewer the items of the live Version: an item added
+  later reaches a Viewer after `bundles op="publish"`. A Gem inside opens as a view-only Gem link and runs with what
   the Gem holds, as the person who put each one in.
 - An Agent share carries the Agent's links that you may share, never a tool
   or an account. Each person who gets it uses their own apps, under the
@@ -197,8 +198,6 @@ current access with `sharing_query op="item_shares"` before you widen it.
   the limit the call is refused and nothing changes.
   `sharing_query op="send_allowance"` says how many emails are left today.
   `share_resend_email` sends one named person their email again.
-- A workspace API key may only name Viewers and Commenters. General access
-  and Editors need a sign-in or a thread token, not a workspace key.
 - There is no share-as-copy. A Viewer can copy an item when the owner
   allows it (`copy_requires_writer_permission`).
 
@@ -232,8 +231,8 @@ card to a workspace's Library, remove it, or pin it on Home.
 ## Contacts and Distribution
 
 Contacts are private to one person and are the same list in every workspace.
-Uru adds a contact when the person names someone on a share. No contacts op
-sends email. Read [contacts](references/contacts.md) for the ops, the
+Uru adds a contact when the person names someone on a share. One contacts
+op sends email: the code that proves another address of the person. Read [contacts](references/contacts.md) for the ops, the
 sources, and companies.
 
 Distribution reads the results of what the person shared by name: who opened
@@ -243,7 +242,7 @@ and carry a Team label, but Team stays out of follow-ups. Read
 [Distribution](references/distribution.md).
 
 Contacts, opens, Distribution, and the received list belong to a person. A
-workspace API key or a Gem token is refused with `personal_caller_required`.
+Gem token is refused with `personal_caller_required`.
 
 ## Bundles
 
@@ -257,8 +256,9 @@ folders of its workspace, in one order, shared as one.
 - Add only items you can share, from the Bundle's workspace. A rubric goes
   in only when you own it. A Bundle goes in one level deep only. A folder
   is refused.
-- `items_add` sends no email, and everyone the Bundle is shared with can
-  open the added items at once.
+- `items_add` sends no email. The Bundle's Editors can open the added items
+  at once. Viewers get them only after `version_save` and `publish`: do both,
+  or tell the person that Viewers do not have the items yet.
 - Share it with `library_collab op="share_create"` (`kind` `viewer` or
   `editor`). Move it with `library_fs op="mv"`. Its results are in
   `distribution_query`.

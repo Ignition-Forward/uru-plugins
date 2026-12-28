@@ -191,8 +191,9 @@ their Gem role:
 - `uru.people.setRole(id, roleKey, { expectedRole })` gives a role that is
   `assignable` in the published Version. It never changes Owner or Editor.
   Only a person in their own session may call it.
-- `uru.people.shareScreenUrl()` gives an owner or editor the Share screen in
-  Uru. Gem code never adds or removes people.
+- `uru.people.shareScreenUrl()` gives an App admin, and a person whose role
+  manages people, the address of the Share screen in Uru, where Uru decides who
+  may share. Gem code never adds or removes people.
 
 ## Connections
 

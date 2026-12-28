@@ -30,7 +30,8 @@ Use `dataset_manage` with `op: create` to create a Dataset. Use
 `dataset_external_source_test` to manage a connected source. Use
 `dataset_external_source_sync` to start a refresh. It returns a command ID and
 job ID. Read [the contracts](references/contracts.md) before you poll, retry,
-or cancel that job.
+or cancel that job. A move to another workspace ends the connected source: the
+Dataset keeps only the rows saved in Uru. Tell the person before the move.
 
 Use `dataset_sql` for one read-only SELECT or WITH statement. Use
 `dataset_sql_write` for one INSERT, UPDATE, or DELETE statement. A SQL write
@@ -42,15 +43,18 @@ that write after a lost reply. Read the SQL write rules in
 
 ## Files
 
-Use `dataset_import` to add the rows of a CSV or JSON file to an existing
+These two tools are off in Production today (switch `dataset_file_tools`): a
+call answers `dataset_file_tools_off`. There, a person imports a file or exports a
+Dataset in the Library, and you add rows with `dataset_rows`.
+
+Where they are on, use `dataset_import` to add the rows of a CSV or JSON file to an existing
 Dataset (`uru datasets import <dataset-id> --file <path>`). Name each column
 with a property name or stable property ID. One import takes at most 1,000
 rows and 1 MiB. It saves every row or none: a bad file names the column or
 property and the type it needs, and the Dataset stays as it was. Use
 `dataset_export` to get the Dataset as one CSV or JSON file
-(`uru datasets export <dataset-id> --out <path>`). Both need the release
-switch `dataset_file_tools`. For a table that a Gem made, both also
-need `dataset_table_files`. There an import fills no relation, person, file or
+(`uru datasets export <dataset-id> --out <path>`). For a table that a Gem made,
+both also need the switch `dataset_table_files`. There an import fills no relation, person, file or
 multi-select column, an empty cell saves as empty, and the same file sent again
 within 24 hours adds nothing. Read the file rules in
 [the contracts](references/contracts.md).
@@ -71,7 +75,9 @@ within 24 hours adds nothing. Read the file rules in
 
 ## Saved views
 
-Use `dataset_views` to list, read, make, change or remove saved views, and to
+Saved views are off in Production today (switch `dataset_saved_views`). Do not
+offer one there: filter and sort in the read, or make a Gem that shows the rows.
+Where they are on, use `dataset_views` to list, read, make, change or remove saved views, and to
 read rows through one (`op: query`). A view keeps columns, filters, sort,
 groups and a layout, never rows. Each read runs as the reader.
 

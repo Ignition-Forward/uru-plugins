@@ -56,7 +56,7 @@ Do this for each new full app, without being asked. Uru writes the files of a te
 | Clients sign in, and each client sees only its own rows and files | `{ "level": "full", "start": "portal" }` |
 | No sign-in of its own | `{ "level": "full", "parts": ["app-frame", "forms", "table", "states", "data", "server"] }` |
 
-The team start has sign-in, the roles Member, Lead and Admin, and one list of items. The portal start has sign-in, a role for each client, a list of requests, and files. Change these to what the person needs. Then read `src/template/AGENTS.md` in the new Gem and follow it: where it and this guide differ, it is right. In a terminal, `uru init` makes no template. Use `uru operations run gems.init --data '{"path":"library/Apps/Orders.gem","template":{"level":"full","start":"portal"}}'`, and then `uru pull`.
+The team start has sign-in, the roles Member, Lead and Admin, and one list of items. The portal start has sign-in, a page where an admin adds clients and their people, a list of requests, and files. Change these to what the person needs. Then read `src/template/AGENTS.md` in the new Gem and follow it: where it and this guide differ, it is right. In a terminal, `uru init` makes no template. Use `uru operations run gems.init --data '{"path":"library/Apps/Orders.gem","template":{"level":"full","start":"portal"}}'`, and then `uru pull`.
 
 Only if Uru answers `gem_template_off`, copy `templates/tanstack-start-app/` as the files of the Gem. With named people or clients, copy `templates/tanstack-start-app-options/signed-in/` over it and follow its README.
 
@@ -104,6 +104,8 @@ To see which parts of Uru are on in this workspace, read `gem_query` `op="featur
 
 Save with `gem_control_plane` `op="version_save"`. Send only the files that changed, each one whole. `base_source_revision_id` is the `currentSourceRevisionId` of your last read or write. Send a new `request_key` with each write.
 
+Save early, not only at the end: after the tables and rules, and again after each page. In a terminal, `uru push` is enough for this. Viewers see nothing new before Publish. The computer you work on can be replaced at any moment, and then files that are only in its folder are gone. A Gem from GitHub refuses `uru push`: push your commits to a branch in GitHub. A push to its published branch can go live.
+
 - `ready: true`: the Version is built.
 - `ready: false` with `poll`: read `version_get` for that Version every few seconds. Do not save again.
 - `failure`: read it, fix the source, and save a new Version. When the cause was not in the source and is gone, use `version_retry`.
@@ -135,6 +137,13 @@ Roles say what each kind of person may do. One role is the default:
   { "key": "staff", "label": "Staff", "managesPeople": true, "storage": "write" }
 ]
 ```
+
+**Uru's roles are the only list of who may do what.** Never make a table, a setting or a list in code that holds roles, admins, or who may come in, also when the person asks for a page to manage users. Uru does not read such a copy: Uru still refuses an admin who was added only there.
+
+- People are managed on the Gem's **Users** tab in Uru: invite, give a role, make someone an App admin (full access), remove. `gem_sign_in` does the same from chat with `people_list`, `person_invite`, `person_role_set` and `person_remove`. The Gem's owner can always change this list, so the app needs no guard for the last admin.
+- An invited person can come in only when the Gem's share list has them too. While General access is `restricted`, also add their address: `library_collab` `op="gem_list_add"`.
+- A page of the app can list the people and give a role with `uru.people`. It gives only `assignable` roles. It cannot invite, remove, or make someone who manages people. When the person wants one of these in the app, say in the plan that it happens on the Users tab.
+- A table may say which clients, teams or departments a person works with ([people list](references/tables.md#a-people-list-says-which-rows-never-which-role)). It never holds a role, an admin mark, or an active mark that decides who may come in. A rule that reads such a table cannot be in `uru.json`: a workspace owner or admin sets it with `set_named_row_rule` when the table is live.
 
 Uru checks the role on every call, whatever your code does. So:
 
@@ -186,7 +195,7 @@ await uru.tables.write({
 });
 ```
 
-**A new table is closed.** A row rule opens it: which kind of person, which rows, and to read, add, change or delete. Ask the person who may see which rows. Then write the answer as `rules` beside the fields of the table in `uru.json`:
+**A new table is closed.** A row rule opens it: which kind of person, which rows, and to read, add, change or delete. Ask the person who may see which rows, in their words: "May a lead see the other departments?" Never ask which rule type, table or setting to use. Choose the one that opens the least, and say what people can see with it. Then write the answer as `rules` (a rule that reads a people list is set later, see [Who is using the app](#who-is-using-the-app)) beside the fields of the table in `uru.json`:
 
 ```json
 "rules": [
@@ -232,7 +241,7 @@ A job has no viewer. When only some people may cause a change, check them in the
 ## Make it look finished
 
 - Lead with the one thing the person came for. Give it the most room.
-- Use one type family, few sizes, one accent color, and the client's own colors when you know them. For Uru's own fonts, add `<link rel="stylesheet" href="/vendor/fonts/uru-artifact-fonts.css">` to the page's head, and name `"Uru Inter"`, `"Uru Source Serif 4"` or `"Uru JetBrains Mono"` in your CSS.
+- Use one type family, few sizes, one accent color, and the client's own colors when you know them. For Uru's own fonts, add `<link rel="stylesheet" href="/vendor/fonts/uru-artifact-fonts.css">` to the page's head, and name `"Uru Inter"`, `"Uru Source Serif 4"` or `"Uru JetBrains Mono"` in your CSS. An app from the template (it has `gem.template.json`) already loads its own font. Leave that font as it is, or add a font file as the app's own `src/template/AGENTS.md` says.
 - Write the words of the person's trade, not of the code. A button says what happens: "Send invoice", not "Submit".
 - Design four states of each screen: waiting (a [skeleton](references/loading.md) in the shape of the screen), empty (what to do first), error (what happened and what to do), and done.
 - Say what happened after each save. Ask before a step that cannot be undone.
@@ -258,6 +267,9 @@ Check all of these:
 3. A page that the role must not open at all.
 4. The empty state and one error.
 5. The phone picture.
+6. The first day: the tables are empty and nobody has a role yet. The Gem's owner gets the default role in the app like anyone else, so give the owner the right role on the Users tab (a Gem made from the start `team` or `portal` normally has this: check with `gem_sign_in` `people_list`). A hand-over ends the old owner's role in the app and gives the new owner none, so then give both the right role there. The owner must then get in and be able to do the first step. If the app needs first rows, let the app make them. Do not put them in by hand.
+
+If you could not open the app as a signed-in person, do not call it ready: say so before the Publish.
 
 Where `page_check` is off, open the Preview in a browser yourself ([browser checks](references/browser-checks.md)). If you could not check something, say which thing.
 
@@ -290,6 +302,7 @@ Where `page_check` is off, open the Preview in a browser yourself ([browser chec
 | Sign-in pages, roles in detail, asking for access | [who is viewing](references/viewer.md) |
 | A team app where the template is off (`gem_template_off`) | [signed-in starter](templates/tanstack-start-app-options/signed-in/README.md) |
 | Datasets and files that people upload | [data](references/data.md) |
+| A download that stays a working Excel file, with formulas | [Excel](references/excel.md) |
 | Connected accounts and secrets | [accounts](references/accounts.md) |
 | Jobs, and what starts them: a schedule, a row, a click, a webhook, a person who joins | [jobs](references/jobs.md), [triggers](references/triggers.md) |
 | AI in the app | [AI](references/ai.md) |

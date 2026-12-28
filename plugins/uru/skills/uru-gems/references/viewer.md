@@ -17,6 +17,7 @@ outside service. Three rules:
 - [Uru signs people in, not Gem code](#uru-signs-people-in-not-gem-code)
 - [What Gem code knows about the viewer](#what-gem-code-knows-about-the-viewer)
 - [Viewer roles](#viewer-roles)
+- [One list of roles](#one-list-of-roles)
 - [Sign-in](#sign-in)
 - [Not in Uru yet](#not-in-uru-yet)
 - [Start from the signed-in option](#start-from-the-signed-in-option)
@@ -49,9 +50,9 @@ Uru proves who is viewing and gives Gem code one typed value: the viewer.
 
 | Field | Values |
 | --- | --- |
-| `kind` | `member` (a signed-in Uru person), `share_recipient` (a person on the share list), `app_user` (a person signed in with the Gem's own sign-in, see [Sign-in](#sign-in); with release switch `gem_signed_in_viewer` on also a person the Share names, else that person stays `share_recipient`), `anonymous` (anyone with the address) |
-| `id` | The person's user id in this Gem: the same for one person on this Gem, different on other Gems, never an Uru user id. Key the Gem's own tables (members, roles, profiles) on it. `null` for `anonymous`. |
-| `person` | `{ email, name }` for `app_user`: the address the person signed in with (with Continue with Uru, their Uru account address). `name` is the name that Google or Uru gave at a sign-in (release switch `gem_person_name`), and `null` when none did, as after an emailed code: show the address then. The person chooses the name, so never check access with it, and never log it. `null` for every other kind, and for an older `app_user` whose address Uru does not hold. Never authorize in browser code on `person.email`: key data on `id` and check on the server. |
+| `kind` | `member` (a signed-in Uru person), `share_recipient` (a person on the share list), `app_user` (a person signed in with the Gem's own sign-in, see [Sign-in](#sign-in); with release switch `gem_signed_in_viewer` on, which is off in Production today, also a person the Share names, else that person stays `share_recipient`), `anonymous` (anyone with the address) |
+| `id` | The person's user id in this Gem: the same for one person on this Gem, different on other Gems, never an Uru user id. Key the Gem's own rows about a person (a profile, their settings) on it, never their role: see [one list of roles](#one-list-of-roles). `null` for `anonymous`. |
+| `person` | `{ email, name }` for `app_user`: the address the person signed in with (with Continue with Uru, their Uru account address). `name` is the name that Google or Uru gave at a sign-in (release switch `gem_person_name`, off in Production today), and `null` when none did, as after an emailed code: show the address then. The person chooses the name, so never check access with it, and never log it. `null` for every other kind, and for an older `app_user` whose address Uru does not hold. Never authorize in browser code on `person.email`: key data on `id` and check on the server. |
 | `audience` | `workspace`, `organization`, `named` or `link`: how Uru let the person in |
 | `details` | `{}` for now |
 
@@ -226,8 +227,8 @@ Each viewer role has these keys:
   from the Gem's server code during that person's request. An omitted key is
   closed. Each call uses the workspace's AI credits, so give it only to the
   roles that need it. Uru reads it only while the `gem_role_ai_grants` switch
-  is on for the Gem's workspace; while it is off, only full access makes an AI
-  call. Save refuses it when `bindings.ai_models` lists no model.
+  is on for the Gem's workspace. It is off in Production today: there, only full access
+  makes an AI call. Save refuses it when `bindings.ai_models` lists no model.
   `viewer.can` has no check for AI: to hide an AI control, compare
   `viewer.gemRole?.key` with the roles that have it.
 - `assignable`: people who manage people may give this role to others.
@@ -254,15 +255,8 @@ How Uru gives a viewer their role, on every call, from the people list:
    Gem sign-in session). Set a role on the Users tab or with `gem_sign_in`.
    Then the Gem sign-in's join roles (a domain, or the access level), then
    the default role.
-2. The old way, roles handed out by a Share (the role on a Share row, a
-   domain entry or a General access level): Uru still reads them for a
-   person with no people list row while the release switch
-   `gem_link_roles_retired` is off for the Gem's workspace. Do not use it for a new Gem. With the switch
-   on, a Share gives no role, and a Share write that sets a role key is
-   refused with 409 `link_roles_retired`. The entries stay stored. Give new
-   roles on the people list, not on a Share. When a Share role on a domain
-   entry applies and Uru has no proved address for the viewer, Uru refuses
-   with `role_refused` (`address_not_proved`).
+2. A Share gives no role. A Share write that sets a role key is refused with
+   409 `link_roles_retired`.
 3. Only App admin on the Gem's people list has full access. An Uru owner or
    editor of the Gem gets no more than any viewer, in the Library and on
    every link.
@@ -276,16 +270,6 @@ How Uru gives a viewer their role, on every call, from the people list:
    never falls back to the default role.
 5. A Gem with no `roles` key has one implicit role that can use everything the
    Gem declares, which is the behavior before viewer roles.
-
-A Share write that names a viewer role by key (`gem_role_key`, `gem_roles`)
-is the old way above; it works only while `gem_link_roles_retired` is off. Uru
-refuses a key the Version the Share serves after the write does not list with
-`role_not_published`, so Publish the Version with the role first. The role
-keys save with the Share change or not at all. Only the Gem owner sets the
-role of Anyone with the link. A General access level or a domain entry cannot
-hold a role that has `managesPeople` (`role_manages_people_needs_person`). A
-workspace key cannot set `gem_roles`, and cannot give a role that has
-`managesPeople`.
 
 Gem code reads the role with `viewer.get()`: `gemRole` is
 `{ key, label, grants }`, or `null`. `null` means full access: the viewer is
@@ -346,6 +330,40 @@ any viewer role. Jobs run as the Gem and are checked when they start. A
 job started during a viewer's request is checked again on each call: it is
 refused when that viewer no longer holds the role, is removed from the
 Share, or the Link ends or is paused.
+
+### One list of roles
+
+Uru's people list is the only place that says who may do what. Never keep a
+second one in the Gem: no table, stored setting or list in code with roles,
+admins, allowed addresses, or an active mark that decides who may come in.
+Other app builders keep roles in a table of the app, because there the app
+checks them. Here Uru checks them and never takes a role from your table. So a copy fails
+in both ways: a person made an admin only in the copy is refused, and a rule
+such as "keep one admin" counts people who have no access.
+
+| To do this | Do it here |
+| --- | --- |
+| Know what the viewer may do | `viewer.gemRole?.key`, or `viewer.can` in the browser |
+| List the people and their roles in the app | `uru.people.list()`, for a role with `managesPeople` or an App admin |
+| Give an `assignable` role in the app | `uru.people.setRole(id, key, { expectedRole })` |
+| Make someone an App admin, or give a role with `managesPeople` | The Gem's Users tab in Uru, or `gem_sign_in` `op="person_role_set"`. For App admin, invite the person first, then set the role `app_admin` |
+| Invite a person | The Users tab, or `gem_sign_in` `op="person_invite"` with the role. While General access is `restricted`, also add the address to the share list with `library_collab` `op="gem_list_add"`, or the person gets no code |
+| Remove a person | The Users tab, or `gem_sign_in` `op="person_remove"` |
+| Let people in to a Gem with no sign-in of its own (no `auth.providers`) | Only the share list: `gem_list_add` and `gem_list_remove` |
+| Say which clients, teams or departments a person sees | A [people list](tables.md#a-people-list-says-which-rows-never-which-role) that a row rule reads |
+
+`uru.people` gives no name and no address. To show them on a page, use the
+template's part `people`: its table `app_people` holds only the address and
+the id, and each role comes from Uru.
+
+When the person asks for a settings page that manages users, build the part
+that `uru.people` can do, and write on the page that inviting people, removing
+them and making an admin happen on the Gem's Users tab in Uru. Say this in the
+plan too. The Gem's owner can always change people there, so write no guard
+for the last admin. Inside the app the owner has only the role that this list
+gives them. The template's starts `team` and `portal` normally put their maker on
+the list with the managing role. Check it with `op="people_list"`. When the
+owner is missing, invite them with the role before the first use.
 
 ### Work as the Gem
 
@@ -414,8 +432,9 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   use either `window.uru.auth` or the SDK client, not both.
 - Google and Uru only prove who the visitor is. The same address through any
   provider is one person, and who can join still decides.
-- Google sign-in uses Uru's Google app, except on a Gem served on one of
-  its workspace's custom domains: there it uses the workspace's own Google
+- Google sign-in uses Uru's Google app on every Gem in Production today. Where
+  the switch `gem_google_sign_in_workspace_app` is on, a Gem served on one of
+  its workspace's custom domains uses the workspace's own Google
   sign-in app when a workspace owner or admin has set one (Settings >
   Workspace > Gems, or `uru gems sign-in google-app set`, which reads the secret from
   standard input). The address chooses the app; the Gem does not. The app
@@ -479,9 +498,8 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   `share_forbidden`: tell them to ask the owner.
   `settings_set` changes only the fields you send. Removing or blocking a person ends their sessions at once: ask first.
   Gem code cannot call this tool.
-- Google sign-in uses Uru's Google app, or the workspace's own Google app
-  when the owner picks `workspace`. A workspace Owner or Admin reads or
-  removes that app with `gem_sign_in` `op="google_app"` and
+- A workspace Owner or Admin reads or
+  removes the workspace's own Google app with `gem_sign_in` `op="google_app"` and
   `op="google_app_remove"`. Its client secret is never a tool input:
   set it in workspace settings, or with `uru gems sign-in google-app set
   --client-id <id> --client-secret-stdin`.

@@ -170,7 +170,7 @@ Only a person who can edit the Agent changes the links that go along with it.
 A person who can use the Agent adds Private links of their own. On the CLI:
 `uru links add "/Agents/Proposal Desk" "/Skills/fee-quote" [--private]`.
 
-Read `uru-library` for links, sharing, Bundles, comments, labels, and
+Read `uru-library` for links, sharing, Bundles, labels, and
 versions. Read `uru-skills` to make or change a skill.
 
 ## Gem tools

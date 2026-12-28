@@ -44,7 +44,7 @@ or fallback spellings. The accepted root keys are exactly
 `schema`, `schemaVersion`, `name`, `description`, `framework`, `entry`,
 `appLibraryVersion`, `dependencies`, `servingMode`, `viewer`, `runtimeIntent`,
 `bindings`, `capabilities`, `dataset_mutation_allowed`, `storage`,
-`openLinkUploads`, `fileOutputs`, `roles`, `notices`, `visitorNotices`, `desktop`,
+`openLinkUploads`, `fileOutputs`, `roles`, `notices`, `visitorNotices`, `emails`, `desktop`,
 `devices`, `workspaceTables`, `tables`, `tableSteps`, `auth`, `limits`, and
 `outboundHosts`:
 
@@ -439,6 +439,9 @@ The remaining accepted root fields are operational/display inputs:
   people list, by email and by browser push. A Version without it gets
   `gem_visitor_notices_not_declared`. See
   [Notices to visitors](operate.md#notices-to-visitors).
+- `emails` is optional: the emails that this Version can send with
+  `uru.email.send`, each by its name. See
+  [Email from the client's own domain](operate.md#email-from-the-clients-own-domain).
 - `desktop` is optional: `{ "rights": [...] }` names the desktop rights this
   Version may use when a person opens the Gem as a Mac app in Uru Desktop.
   The names are `badge`, `notices`, `menu_bar`, `shortcuts` and `floating`,

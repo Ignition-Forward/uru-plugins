@@ -198,6 +198,9 @@ Pinning for a teammate needs no consent step. Do it when the person asks.
 - Done refuses a row that still needs an answer
   (`notification_removal_requires_answer`). Do not try to answer it. Tell the
   person what waits for them.
+- A row whose `details.kind` is `share_question` is a question on a Gem that
+  the person shared. Answer it with `library_collab op=gem_question_answer`
+  and the words the person chose. Done alone sends no answer.
 
 ## Workspaces that Home covers
 

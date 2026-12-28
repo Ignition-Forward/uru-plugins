@@ -56,12 +56,12 @@ The `uru-gems` skill's Shares reference has the fields of each op.
 
 ## What each kind takes
 
-| Item kind | Roles (`kind`) | Settings of a viewer or commenter share |
+| Item kind | Roles (`kind`) | Settings of a viewer share |
 | --- | --- | --- |
 | Gem | `editor`, `viewer` | See [Share a Gem](#share-a-gem) |
 | Bundle | `editor`, `viewer` | `gate`, `notify_on_open` |
-| Folder | `editor`, `commenter`, `viewer` | `gate`, `notify_on_open`, `download` |
-| File, Dataset | `editor`, `commenter`, `viewer` | `gate`, `notify_on_open`, `download` |
+| Folder | `editor`, `viewer` | `gate`, `notify_on_open`, `download` |
+| File, Dataset | `editor`, `viewer` | `gate`, `notify_on_open`, `download` |
 | Skill | `editor`, `viewer` | `gate`, `notify_on_open`, `download` |
 | Workflow, Agent | `editor`, `viewer` | `gate`, `notify_on_open` |
 | Rubric | `editor`, `viewer` | `gate`, `notify_on_open` |
@@ -115,7 +115,7 @@ The `uru-gems` skill's Shares reference has the fields of each op.
   how to open it, and its link's `gate`.
 - `sent_list` filters: `status` (`active`, `waiting_sign_up`, `expired`,
   `revoked`), `opened` (`opened`, `not_opened`), `kind`, `role` (`editor`,
-  `commenter`, `viewer`), `to_contact_id`, `to_company_id`, `to_audience`
+  `viewer`), `to_contact_id`, `to_company_id`, `to_audience`
   (`anyone` for the Everyone links, `workspace_or_organization` for the
   workspace and Organization levels), `in_workspace_id`, and `q`. A person
   row no login holds says when its sign-up link ends (`pass_expires_at`); an
@@ -155,7 +155,7 @@ The `uru-gems` skill's Shares reference has the fields of each op.
 
 | Op | Registry id | What it does | Required |
 | --- | --- | --- | --- |
-| `share_create` | `shares.create` | Share any Library item, such as a file, folder, rubric or Gem, with named people such as a client, with general access, or both. Each new person gets their own link and one email unless notify is false. A person who already has access keeps one access, changed to this role and these settings. A rubric takes Editor or Viewer, never Commenter or download. A Bundle takes Editor or Viewer: an Editor changes the Bundle's list, saves Versions and publishes, and gets no edit on an item through the Bundle; the answer carries `role_meaning`. | item, `idempotency_key` |
+| `share_create` | `shares.create` | Share any Library item, such as a file, folder, rubric or Gem, with named people such as a client, with general access, or both. Each new person gets their own link and one email unless notify is false. A person who already has access keeps one access, changed to this role and these settings. A rubric takes Editor or Viewer, never download. A Bundle takes Editor or Viewer: an Editor changes the Bundle's list, saves Versions and publishes, and gets no edit on an item through the Bundle; the answer carries `role_meaning`. | item, `idempotency_key` |
 | `share_update` | `shares.update` | Change one share: its name, note, gate, expiry, open notices, download, general access, or a Gem's Version. | `share_id`, one field, `idempotency_key` |
 | `share_add_people` | `shares.people_add` | Name more people on one share, with its role and settings. Each new person gets their own link and one email unless notify is false. A person who already has access moves onto this share. | `share_id`, `people`, `idempotency_key` |
 | `share_remove_person` | `shares.people_remove` | Remove one person from a share. Their link stops working at once. | `share_id`, `recipient_id`, `idempotency_key` |
@@ -166,6 +166,7 @@ The `uru-gems` skill's Shares reference has the fields of each op.
 | `share_pause` | `shares.pause` | Pause a Gem share's Link: it answers "This link is paused" and serves nothing until it is resumed. Its address, people, gate, Version and app address stay. | `share_id`, `idempotency_key` |
 | `share_resume` | `shares.resume` | Resume a paused Gem share's Link: it serves again as it was. | `share_id`, `idempotency_key` |
 | `share_resend_email` | `shares.email_resend` | Send one named person their share email again. | `share_id`, `recipient_id`, `idempotency_key` |
+| `gem_question_answer` | `shares.gem_question_answer` | Answer a question that a person asked on a Gem you shared. They read it under their question on the Gem and get it by email. One answer for each question. | `question_id`, `answer` |
 | `received_place` | `shares.received_place` | Choose which of your workspace Libraries hold a file or other item someone shared with you, or take it out of all of them. The item itself never moves. | item, `workspace_ids` |
 | `received_remove` | `shares.received_remove` | Remove something shared with you: your access ends and its card leaves your list. Access a workspace gives you stays. | item |
 | `sent_revoke` | `shares.sent_revoke` | Close person rows and general access levels you shared, by id. | `recipient_ids` or `audience_ids` |
@@ -190,6 +191,7 @@ In an Uru thread these ops ask the person first, with this text:
 | `share_add_people` | Gives more people access to this work and emails new people unless notify is false. A person who has access already gets this share's role and settings, and their other links to it close. |
 | `share_update` | Changes who can open this work, or how. |
 | `share_resend_email` | Emails this person again. |
+| `gem_question_answer` | Emails your answer to the person who asked, and shows it under their question on the Gem. It cannot be changed after that. |
 | `share_remove_person` | Closes access one person may still be using. |
 | `share_move_person` | Changes one person's role, which can lower it, and closes their other links to this work. |
 | `share_revoke` | Closes a share other people may still be using. |
@@ -470,8 +472,8 @@ read-only credential may send it.
   again with the `kind` and settings you want (see `share_create` above).
   To change only the role, call `share_move_person` with the `share_id` and
   `recipient_id` of their row and the new `role`: it is a `share_create` of
-  that role naming them that keeps their end, their note, and, between
-  Viewer and Commenter, their gate, download and open notices. Send
+  that role naming them that keeps their end, their note, and, when both
+  roles are Viewer, their gate, download and open notices. Send
   `message`, `expires_at` or `confirm_used_items`
   (a workflow Editor) to change those too. Either way they keep their
   link, their other links end in the same transaction, with the links those
@@ -491,7 +493,7 @@ read-only credential may send it.
 ### Gem roles
 
 A Gem can declare Gem roles in `uru.json` `roles`. They decide what a Viewer
-can do inside the Gem. Owner, Editor and Commenter are Uru rights, not Gem
+can do inside the Gem. Owner and Editor are Uru rights, not Gem
 roles, and a Gem role never changes them.
 
 A share gives no Gem role. A share write that sets a role key is refused with

@@ -1,6 +1,6 @@
 ---
 name: uru-library
-description: Find, read, organize, link, share, version, and distribute work in the Uru Library. Use for Library paths, backlinks, sharing, what was shared with you, contacts, Distribution results, comments, labels, Bundles, or plugins.
+description: Find, read, organize, link, share, version, and distribute work in the Uru Library. Use for Library paths, backlinks, sharing, what was shared with you, contacts, Distribution results, labels, Bundles, or plugins.
 ---
 
 # Uru Library
@@ -47,7 +47,7 @@ Use the grouped names below only when your client offers those tools.
 - Use `library_collab` for shares of every kind of item, Gems included, for
   what was shared with you (`received_place` adds it to a Library or takes
   it out, `received_remove` ends your access), share settings, ownership,
-  comments, labels, and version restore.
+  labels, and version restore.
 - Use `sharing_query` to read who has access, who opened a share, what was
   shared with you, what you shared, permissions, versions, and labels.
 - Use `bundles_query` for Bundle reads and `bundles` for Bundle changes.
@@ -152,7 +152,7 @@ kinds: a file, folder, Dataset, skill, workflow, Agent, Bundle or rubric. Inspec
 current access with `sharing_query op="item_shares"` before you widen it.
 
 - Share with `library_collab op="share_create"`. `kind` is `viewer` (the
-  default), `commenter` (a file, folder, or Dataset), or `editor`.
+  default) or `editor`.
 - Each person you name gets their own link and one email unless
   `notify=false`. The optional `message` goes in the email and in their Home
   Activity. A person without an Uru account can create one with that exact
@@ -280,16 +280,16 @@ renamed; an old name answers with the new one.
 
 ## Versions and ownership
 
-Use `library_collab` for `restore_version`, `transfer_ownership`, comments,
-comment resolution, and labels. Use `sharing_query` for `list_permissions`,
+Use `library_collab` for `restore_version`, `transfer_ownership`,
+and labels. Use `sharing_query` for `list_permissions`,
 `list_versions`, `get_version`, `diff_versions`, and `list_labels`.
 
 The registry ids are `versions.list`, `versions.get`, `versions.diff`,
-`versions.restore`, `comments.add`, `comments.resolve`, `labels.list`,
+`versions.restore`, `labels.list`,
 `labels.create`, `labels.rename`, `labels.add`, `labels.remove`,
 `shares.permissions_list`,
 `shares.settings_set` and `library.transfer_ownership`. On the command line
-use `uru versions <op>`, `uru comments <op>` and `uru labels <op>` with
+use `uru versions <op>` and `uru labels <op>` with
 `--data '{...}'`, such as `uru versions list --data '{"path":"library/Brief.md"}'`.
 The old `sharing.*` ids and `uru sharing` command are renamed; an old name
 answers with the new one.

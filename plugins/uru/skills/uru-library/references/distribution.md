@@ -16,7 +16,7 @@ writes are `distribution` ops. No op sends email or changes access.
 
 ## What counts
 
-- The people counted are the person's own named Viewers and Commenters, and
+- The people counted are the person's own named Viewers, and
   the addresses in an email-code allowlist they typed that proved a code.
   Other opens of an anyone link count as unknown viewers. Editors appear with
   their row state only.

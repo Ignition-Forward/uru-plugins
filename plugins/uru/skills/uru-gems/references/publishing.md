@@ -313,7 +313,7 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`,
 | GS-W5 | A secret value goes to a log in a server file | Warning |
 | GS-I1 | A declared secret that no server file reads | Info |
 | GS-W6 | A viewer role this Version removes is still held by Share entries (people, domain entries or audiences). A share gives no role now, so set those people's roles on the Users tab. Keep the role in `uru.json` while an email domain or an access level holds it | Warning |
-| GS-W8 | The Gem declares `workspaceTables`, but no row rule names it, so every table call gets no rows | Warning |
+| GS-W8 | The Gem declares `workspaceTables`, but no row rule names it, so every table call gets no rows. It does not come when your Publish itself asks who sees the rows, or copies the rules of a source Gem | Warning |
 | GS-W7 | A Gem with `roles`: a viewer role reaches an action or job that runs on a bound account (`toolRole`) only through `"all"` in its `actions` or `jobs`, so no viewer role names it. One finding for each role and kind. It never stops Publish | Warning |
 | GS-W9 | A setting value (live, test or uru.json default) looks like a key or token. The finding names the setting and which value, never the value. It never stops Publish | Warning |
 | GS-W10 | The live or test value of a flag setting (`"flag": true`) is not on or off, or not one of its `options`, so Gem code that reads it as a flag gets the default. It never stops Publish | Warning |

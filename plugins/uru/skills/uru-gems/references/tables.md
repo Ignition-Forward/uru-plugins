@@ -69,7 +69,7 @@ await uru.tables.write({
   GS-C7, a critical finding: code that calls as the Gem can show every row to
   them. Use `own_rows` or `field_matches`, or share the Gem only with members
   of the workspace. A Gem that declares `workspaceTables` with no rule that
-  names it is GS-W8, a warning. The `set_row_rule` change checks the same
+  names it is GS-W8, a warning, unless your Publish itself sets the first rule. The `set_row_rule` change checks the same
   thing when it adds an `all_rows` rule to a Gem that is already Published to
   people outside the workspace: the `workspace_tables` change answer carries
   the GS-C7 words in `warning`, and the change goes ahead. GS-C7 only warns;
@@ -846,7 +846,8 @@ code. The block is the end state, not a list of steps:
   and never for `window.uru.tables` calls of the page (see
   [Tables from the Gem's page](#tables-from-the-gems-page)). Save
   refuses a rule that names a field or a role that the Version does not
-  declare, and rules of more than 2000 characters in plain words. `rules` does
+  declare. Write each rule that the app needs, and never make a rule weaker, merge roles or
+  leave a rule out to make the question at Publish shorter. `rules` does
   nothing for a table that is or was live, that a `rename_table` step renames, or whose
   rule a copied Gem takes from its source. Change those rules with
   `set_named_row_rule`. A rule with a new name does not replace the old one:

@@ -93,6 +93,25 @@ what the skill does, then the cases that call for it. Put every step and
 rule the job needs in the body, and move long reference text into its own
 file in the skill.
 
+## Make a skill from a chat
+
+A person can pick **Make a skill from this chat** in an Uru chat with
+`/skill`. Then you write a draft and only the person saves it:
+
+1. Call `skill_draft` with `outcome: "draft"`, `title`, `name`,
+   `when_to_use`, `steps`, and `always` and `left_out` when they apply. The
+   chat shows the draft. It is not a skill yet.
+2. For each change the person asks for, call it again with the full skill.
+   The new draft takes the place of the one before it.
+3. When the chat has no steps to use again, call it with only
+   `outcome: "too_little"`.
+
+After that pick, no call from that chat can make a new skill: `save_skill`,
+`write`, `import`, `turn_into_skill` and a copy are refused with
+`skill_draft_required`. This stays for the whole chat. You can still change
+a skill that exists. In a chat without the pick, `skill_draft` is refused
+with `skill_draft_not_requested`.
+
 ## Change a skill
 
 Every change is a new version of the whole skill.

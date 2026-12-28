@@ -2,6 +2,14 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.19 - 2026-12-28
+
+- Explain how to answer a question that a person asked on a shared Gem, with `library_collab op="gem_question_answer"` or `uru shares questions answer`.
+- Remove Library comments and the Commenter role: a share gives Viewer or Editor.
+- Explain that the missing row rule warning (GS-W8) does not come when the Publish itself sets the first rule or copies the rules of a source Gem.
+- Say to write each row rule that the app needs, and never make a rule weaker to shorten the question at Publish. Remove the limit of 2000 characters of rules.
+- List the operations that take a newer Gem template version into a Gem, `gems.template_update_status` and `gems.template_update`. They are off until Uru turns them on.
+
 ## 0.6.18 - 2026-12-27
 
 - Explain that a Gem never keeps its own list of roles or admins: Uru's people list is the only one, and people are managed on the Gem's Users tab. Choose the row rule for the person instead of asking for its type, and test the first day of a Gem with empty tables.

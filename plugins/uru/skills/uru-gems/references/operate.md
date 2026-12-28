@@ -373,11 +373,10 @@ await uru.notify({ title: 'Weekly report is ready', key: `report:${weekId}` });
   read the same item. On the Mac the notification shows only the Gem name and
   the title.
 - Email: a person who turns on "Gem notices" email in Settings, Notifications
-  also gets each `uru.notify` notice by email, from Uru's own address (a Gem
-  has no mail domain). Email is off until the person turns it on. Uru's own
-  notices (health, AI budget) do not go by email. At most 10
-  emails a day from one Gem to one person. The unsubscribe link in the email
-  turns off all Gem notice emails.
+  also gets each `uru.notify` notice by email, from Uru's own address. Email is
+  off until the person turns it on. Uru's own notices (health, AI budget) do not
+  go by email. At most 10 emails a day from one Gem to one person. The
+  unsubscribe link in the email turns off all Gem notice emails.
 - Web push: a person who turns on push for a browser or for Uru on a phone
   Home Screen (Gem screen, Advanced, Notices, "This browser") also gets the
   notice there, titled with the Gem name and the notice title. A tap opens the
@@ -429,6 +428,86 @@ await uru.notify({
 - Limits: one visitor gets 5 an hour and 20 a day from one Gem; the Gem's 60
   an hour counts member and visitor notices together. The answer adds
   `notFound`: named people who are not signed-in visitors on the list.
+
+### Email from the client's own domain
+
+For an email to a customer, such as "Your order is ready", from an address like
+`hello@mail.client.com` (SDK 3.4.0). Use a notice for people who work in the
+Gem. Declare each email in `uru.json`:
+
+```json
+{
+  "emails": {
+    "order-ready": {
+      "subject": "Order {{number}} is ready",
+      "accent": "#1d4ed8",
+      "blocks": [
+        { "type": "heading", "text": "Your order is ready" },
+        { "type": "text", "text": "Hello {{name}}, you can pick it up now." },
+        { "type": "table", "rows": "lines", "columns": [
+          { "label": "Item", "value": "{{item}}" },
+          { "label": "Price", "value": "{{price}}", "align": "right" }
+        ] },
+        { "type": "button", "text": "See the order", "url": "/orders/{{id}}" }
+      ]
+    }
+  }
+}
+```
+
+Then send it from server code or a program job:
+
+```ts
+const answer = await uru.email.send({
+  template: 'order-ready',
+  to: { row: { table: 'orders', id: order.id, field: 'customer_email' } },
+  data: { number: order.number, name: order.name, id: order.id, lines },
+  key: `order-ready:${order.id}`,
+});
+```
+
+- Before the first email, a workspace Owner or Admin adds the domain in the
+  workspace settings, under Gems, Email senders. Then an editor of the Gem picks
+  it in the Gem's settings, under Advanced, Email, "Send email as". Until then
+  the call throws `gem_email_no_sender`. Tell the person both steps. When the
+  workspace does not have this yet, the call throws `gem_email_off`.
+- Blocks: `heading`, `text`, `button`, `table` and `image` (`src`, `alt`,
+  `width`). Uru draws them, escapes every value and adds a plain text copy. You
+  cannot send your own HTML.
+- A button `url` is a path of the Gem, or a full https link whose host is
+  written out. For a link that comes from the data, such as a Stripe page, write
+  `"url": "{{payLink}}", "host": "invoice.stripe.com"`.
+- `to` is `{ people, roles }` (signed-in outside visitors on the Gem's people
+  list with a proved address) or one `row` of the Gem's own table. For your own
+  team, use a notice. Uru reads the row as the caller, so a visitor's request
+  reaches only a row that this visitor can see. A free address is not possible.
+- Never let a visitor's request alone send an email to an address that the same
+  visitor typed. Save the row, then send from a job or after a person of the
+  team acts.
+- For a file, send a `button` to a page of the Gem that shows it: the page checks
+  who opens it each time. Only when the person needs the file itself, such as an
+  invoice, put it inside the email: save it with `uru.files.createOutput`, then
+  add `files: [output.outputId]`. At most 5 files, 10 MB together, and 10 people
+  in one call. PDF, pictures, CSV, text, Office and calendar files only. Give
+  such a call a `key`: after `gem_email_busy` or `failed`, call again with it.
+- With a sender, the sign-in codes of people whom the Gem knows and its notices
+  to visitors also come from this address. When the domain breaks or the sender
+  is paused, these go out from Uru's address again. Other emails then fail with
+  a clear message.
+- `key` makes one email go to one address once. Use the id of what it is about.
+  After `failed`, call again with the same key.
+- `"kind": "receipt"` is for what the person did, such as an order or a payment:
+  it has no opt-out link. Every other email gets a "Stop these emails" link by
+  itself, and that person then counts as `optedOut`. Never use `receipt` for
+  news. Do not send newsletters or ads.
+- One email holds at most 200,000 characters of text.
+- Limits: 100 emails an hour for the workspace; 5 an hour and 20 a day to one
+  address from one Gem. More count as `limited`: try them later, in a job.
+- An address that does not work or reports spam counts as `stopped` and gets no
+  more. When too many emails come back, Uru pauses the sender, tells the
+  editors, and the call throws `gem_email_paused`.
+- A preview checks everything, answers `preview: true` and sends nothing. The
+  Gem's settings show what came of the newest emails.
 
 #### Browser push for visitors
 

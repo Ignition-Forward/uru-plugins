@@ -219,7 +219,7 @@ A Preview has its own test tables and its own copy of each Dataset, with up to 1
 - **A connected account** (Gmail, HubSpot, Slack): find the action with the tool search, read its Gem declaration, and copy its `integration` and `operation` into `bindings.tools`. Ask the person which account to use. Do not choose for them.
 - **A service with a key**: name the secret in `bindings.secrets` and the host in `outboundHosts`. Ask for the value with `request_secret_value`. The person types it in a secure box. You never see it, and it never goes in the source or the chat. Only server code reads it.
 - **AI**: name the model in `bindings.ai_models`, with its thinking level, for example `"claude-sonnet-5-5:low"`. Uru runs the model and counts the cost.
-- **Email to the owner or editors**: `"notices": true`, then `uru.notify`. To people signed in to the app: `"visitorNotices": true`, then `uru.notify` with `to`. To anyone else, use a connected mail account.
+- **Email to the owner or editors**: `"notices": true`, then `uru.notify`. To people signed in to the app: `"visitorNotices": true`, then `uru.notify` with `to`. To customers from the client's own domain: `emails` in `uru.json`, then [`uru.email.send`](references/operate.md#email-from-the-clients-own-domain). Else use a connected mail account.
 
 ## Work that runs later
 

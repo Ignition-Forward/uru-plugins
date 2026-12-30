@@ -52,7 +52,7 @@ Uru proves who is viewing and gives Gem code one typed value: the viewer.
 | --- | --- |
 | `kind` | `member` (a signed-in Uru person), `share_recipient` (a person on the share list), `app_user` (a person signed in with the Gem's own sign-in, see [Sign-in](#sign-in); with release switch `gem_signed_in_viewer` on, which is off in Production today, also a person the Share names, else that person stays `share_recipient`), `anonymous` (anyone with the address) |
 | `id` | The person's user id in this Gem: the same for one person on this Gem, different on other Gems, never an Uru user id. Key the Gem's own rows about a person (a profile, their settings) on it, never their role: see [one list of roles](#one-list-of-roles). `null` for `anonymous`. |
-| `person` | `{ email, name }` for `app_user`: the address the person signed in with (with Continue with Uru, their Uru account address). `name` is the name that Google or Uru gave at a sign-in (release switch `gem_person_name`, off in Production today), and `null` when none did, as after an emailed code: show the address then. The person chooses the name, so never check access with it, and never log it. `null` for every other kind, and for an older `app_user` whose address Uru does not hold. Never authorize in browser code on `person.email`: key data on `id` and check on the server. |
+| `person` | `{ email, name }` for `app_user`: the address the person signed in with (with Continue with Uru, their Uru account address). `name` is the name that Google or Uru gave at a sign-in (where the release switch `gem_person_name` is on, as in most workspaces), and `null` when none did, as after an emailed code: show the address then. The person chooses the name, so never check access with it, and never log it. `null` for every other kind, and for an older `app_user` whose address Uru does not hold. Never authorize in browser code on `person.email`: key data on `id` and check on the server. |
 | `audience` | `workspace`, `organization`, `named` or `link`: how Uru let the person in |
 | `details` | `{}` for now |
 
@@ -409,7 +409,9 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   `uru.auth.signIn({ email, attempt, code })`. For Google or Uru,
   call `uru.auth.signInWith('google')` or `uru.auth.signInWith('uru_account')` from a click: the top window leaves and comes back to the same page (or
   `{ returnPath }`) signed in. A failed return has `uru_sign_in_error=<reason>`
-  in the page address; show a message and remove it.
+  in the page address; show a message and remove it. With
+  `uru_sign_in_paused=1` beside `sign_in_refused`, say that the owner paused
+  this person's access, and remove both.
   `uru.auth.session()` says whether the visitor is signed in and lists the
   providers on now; `uru.auth.signOut()` and `uru.auth.leave()` end it.
 - In a frame of its Uru share page, the same calls work: the share page runs

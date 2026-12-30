@@ -98,7 +98,7 @@ file in the skill.
 A person can pick **Make a skill from this chat** in an Uru chat with
 `/skill`. Then you write a draft and only the person saves it:
 
-1. Call `skill_draft` with `outcome: "draft"`, `title`, `name`,
+1. Call `skills_draft` with `outcome: "draft"`, `title`, `name`,
    `when_to_use`, `steps`, and `always` and `left_out` when they apply. The
    chat shows the draft. It is not a skill yet.
 2. For each change the person asks for, call it again with the full skill.
@@ -109,7 +109,7 @@ A person can pick **Make a skill from this chat** in an Uru chat with
 After that pick, no call from that chat can make a new skill: `save_skill`,
 `write`, `import`, `turn_into_skill` and a copy are refused with
 `skill_draft_required`. This stays for the whole chat. You can still change
-a skill that exists. In a chat without the pick, `skill_draft` is refused
+a skill that exists. In a chat without the pick, `skills_draft` is refused
 with `skill_draft_not_requested`.
 
 ## Change a skill

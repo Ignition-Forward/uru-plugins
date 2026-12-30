@@ -332,8 +332,8 @@ What to know before you rely on it:
 - `event_target_run_now` starts the job with no `trigger`, so it does not test
   a join. Sign in to the Gem as a new person to test it.
 - Join triggers are off until the `gem_person_jobs` and `gem_run_guard`
-  switches are on for the workspace. `gem_person_jobs` is off in Production
-  today. Read `gem_query op="features"`.
+  switches are on for the workspace. Most workspaces have both in Production:
+  read `gem_query op="features"`.
 
 ## Button triggers
 

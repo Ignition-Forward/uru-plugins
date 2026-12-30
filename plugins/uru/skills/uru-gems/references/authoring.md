@@ -417,8 +417,8 @@ type error, a lint finding or a failed test fails the build, and the build
 log names it. Read it with `uru gems validate --wait` or the build log of
 the Version.
 
-- Run `bun run check` before you save a Version. Fix each finding; do not
-  turn a rule off to pass.
+- Run `bun run check` before you save a Version, also in Uru chat: its computer
+  has `uru` and `bun`. Fix each finding; do not turn a rule off to pass.
 - Put a test next to the code it checks, as `src/<name>.test.ts`. Test
   server code, role checks and data rules, not page layout.
 - Test server code against `createFakeGem` from

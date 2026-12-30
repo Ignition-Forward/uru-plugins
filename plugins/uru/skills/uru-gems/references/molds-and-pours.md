@@ -181,7 +181,7 @@ private client data in a blank.
 
 ## Built-in Molds
 
-Uru ships four bases, listed in `builtInMolds`, each with its blanks in
+Uru ships these bases, listed in `builtInMolds`, each with its blanks in
 `parts`:
 
 - `simple_page`: one HTML page, no blanks. Change it in `main.html`.
@@ -197,7 +197,7 @@ Uru ships four bases, listed in `builtInMolds`, each with its blanks in
   Dataset (Name, Status, Owner, Notes), already named in `uru.json` and
   `src/team.server.ts`, answered as `datasetId`. It has its own sign-in page.
   Save a Version and Publish it, then invite the team and give Admin on the
-  Gem's Users tab. Where `gem_template` is on (it is off in Production today), `full_app` starts from the
+  Gem's Users tab. Where `gem_template` is on, `full_app` starts from the
   [Gem template](../SKILL.md#start-a-full-app-from-the-template) instead: a
   sign-in, the same three roles, and one list that Members add to, Leads
   change and Admins remove from, in a workspace table of its own and with no
@@ -207,6 +207,11 @@ Uru ships four bases, listed in `builtInMolds`, each with its blanks in
   Admin see all, and where `gem_declared_people_rules` is on, an Admin adds
   clients and their people on a page of the app. It has workspace tables of its own and no
   Dataset.
+- `take_payments`, only where `gem_template_payments` is on too: the same
+  portal with invoices. The team sends an invoice, and the client pays it by
+  card on the page of Stripe, into the Stripe account of the business. It
+  starts in test mode. Its page Payment setup names the steps that a person
+  does, also the key that they type in Uru. Never ask for a key in the chat.
 
 `gem_control_plane op=pour_built_in built_in_mold=<id> path=<Name>.gem` (CLI:
 `uru gems pour --built-in <id> --path <Name>.gem`) makes one private, Not

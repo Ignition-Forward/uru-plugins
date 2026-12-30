@@ -132,7 +132,7 @@ Datasets. No SQL text is sent to them.
   the person first unless the person's asking level is never ask. `update` and
   `delete` need at least one condition and change at most 1000 rows; past
   that they save nothing (`workspace_table_too_many_rows`). A workspace takes
-  at most 20 table calls a second (`workspace_tables_rate_limited`: wait the
+  at most 100 table calls a second (`workspace_tables_rate_limited`: wait the
   retry time).
 - `workspace_tables` `op: batch` saves steps on one or more tables all or
   none, with a `batch_key` that saves once. Where `gem_table_transactions` is

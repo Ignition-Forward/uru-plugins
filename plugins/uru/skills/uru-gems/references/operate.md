@@ -469,8 +469,10 @@ const answer = await uru.email.send({
 - Before the first email, a workspace Owner or Admin adds the domain in the
   workspace settings, under Gems, Email senders. Then an editor of the Gem picks
   it in the Gem's settings, under Advanced, Email, "Send email as". Until then
-  the call throws `gem_email_no_sender`. Tell the person both steps. When the
-  workspace does not have this yet, the call throws `gem_email_off`.
+  the call throws `gem_email_no_sender`. Tell the person both steps, or do them
+  for that person with `email_senders`: `add` answers the DNS records to add,
+  `check` looks again, `gem_set` picks the sender, and `gem_show` answers the
+  newest emails with what came of each. When the workspace does not have this yet, the call throws `gem_email_off`.
 - Blocks: `heading`, `text`, `button`, `table` and `image` (`src`, `alt`,
   `width`). Uru draws them, escapes every value and adds a plain text copy. You
   cannot send your own HTML.

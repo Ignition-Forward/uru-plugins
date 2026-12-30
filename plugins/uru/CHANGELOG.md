@@ -2,6 +2,15 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.20 - 2026-12-28
+
+- List the base `take_payments`, a client portal with invoices that clients pay by card on the Stripe page, only where `gem_template_payments` is on. Never ask for the Stripe key in the chat.
+- Explain how to set up a Gem's email sender for the person with `email_senders`: `add`, `check`, `gem_set` and `gem_show`.
+- Explain the `uru_sign_in_paused=1` mark on a Gem's own sign-in page: say that the owner paused this person's access.
+- Name the skill draft tool `skills_draft`, as the chat lists it.
+- Correct which parts are on in Production: the Gem template, table search, live tables, jobs at a person's first sign-in, the person's name and the Uru bar on the Gem's own address.
+- Correct the table call limit: 100 calls a second for a workspace, and a call above it waits up to 3 seconds for its turn.
+
 ## 0.6.19 - 2026-12-28
 
 - Explain how to answer a question that a person asked on a shared Gem, with `library_collab op="gem_question_answer"` or `uru shares questions answer`.

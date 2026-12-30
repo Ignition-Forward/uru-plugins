@@ -142,9 +142,11 @@ await uru.tables.write({
   at most 100 rows; an update or delete needs at least one condition and
   changes at most 1000 rows. When more rows match, it saves nothing and fails
   with `workspace_table_too_many_rows` (422): narrow the condition or change
-  the rows in parts. A workspace takes at most 20 table calls a second across
-  Uru (`workspace_tables_rate_limited`, 429, with a retry time) and 4 at once
-  (`workspace_tables_busy`, 429). When Uru cannot check the call count, the
+  the rows in parts. A workspace takes at most 100 table calls a second across
+  Uru, and each Uru server runs 4 of them at once. A call above that waits up
+  to 3 seconds for its turn, so one page may send many reads together.
+  Past the wait it fails with `workspace_tables_rate_limited` (429, with a
+  retry time) or `workspace_tables_busy` (429). When Uru cannot check the call count, the
   call fails with `workspace_tables_limit_unavailable` (503): try again. All
   published limits (tables, fields, rows, calls per second, time limits) are
   numbers at `GET /api/platform/workspace-tables/limits`.
@@ -170,7 +172,7 @@ await uru.tables.write({
   tells them that the value is there. Text, choice and number columns only;
   another column fails with `workspace_table_bad_search` (422). `offset` (at
   most 100000) skips rows for a list with page numbers. Where the switch
-  `gem_table_search` is off (it is off in Production today), the call fails with `workspace_table_search_off`
+  `gem_table_search` is off, the call fails with `workspace_table_search_off`
   (404): `gem_query` with `op: "features"` says whether it is on.
   In a Gem from the template whose `~/template/uru/data` has `tableList`, use
   that with the `DataTable`: it does the search, the filters and the pages.
@@ -278,7 +280,7 @@ await uru.tables.write({
   (a write from a `"read"` Version), `workspace_table_not_found`,
   `workspace_table_refused` (a row rule refused), `workspace_table_duplicate`,
   `workspace_tables_busy` (429), `workspace_tables_rate_limited` (429: more
-  than 20 table calls in one second for the workspace; wait
+  than 100 table calls in one second for the workspace; wait
   `details.retryAfterSeconds`, or send the changes as one batch),
   `workspace_tables_not_placed` (the workspace
   has no tables yet), and the field rule codes `workspace_table_check_rule_failed`,
@@ -527,8 +529,7 @@ reload. Uru sends a notice that says the table changed; it never carries a
 value. The page then reads the rows again through the normal read, so row
 rules decide what it sees.
 
-- It needs the release switch `dataset_live_updates`, which only some
-  workspaces have in Production today. While it is off, the call fails with 404 `workspace_table_live_off`: load the rows
+- It needs the release switch `dataset_live_updates`. While it is off, the call fails with 404 `workspace_table_live_off`: load the rows
   again on a timer or a button. `gem_query op="features"` says if it is on.
 - It works on a published Version. A preview reads draft tables, which send no
   notices, so it fails with `workspace_table_live_preview`.
@@ -562,8 +563,7 @@ rules decide what it sees.
   `@uru-intelligence/app`.
 - A stream opens only on a table where this Gem has its own row rule
   (`workspace_table_no_row_rule`, 403, otherwise).
-- With the release switch `gem_table_live_rows` on for the workspace (only some
-  workspaces have it in Production today), every
+- With the release switch `gem_table_live_rows` on for the workspace, every
   row rule works, and each viewer hears only of their own rows. Uru checks
   each change as the viewer, under the viewer's own row rules: a notice goes
   out only when a changed row is visible to the viewer now, or was visible
@@ -633,7 +633,7 @@ const { rows } = await window.uru.tables.read({
   Do not make a column unique when its values are private.
 - Limits: 120 calls a minute for one viewer, and for one Gem 1200 a minute for
   the members of its workspace and 1200 for all other viewers. All outside
-  viewers of a workspace make at most 15 calls a second (429
+  viewers of a workspace make at most 75 calls a second (429
   `workspace_tables_rate_limited`), and a body of at most 256 KiB.
 
 Follow one table from the page with `window.uru.tables.live`. Each notice

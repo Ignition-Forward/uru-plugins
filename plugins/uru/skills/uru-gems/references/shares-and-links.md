@@ -372,9 +372,10 @@ way to make the Uru address serve while a domain is Live. `who_can_open` does
 not count an expired link, and while the Gem's owner is not a member of its
 workspace it counts only the workspace's own people.
 
-The Gem's address shows no Uru bar. With the release switch
-`gem_bar_on_address` (off by default) it does, and a Gem with its own sign-in
-shows the bar after the visitor signs in, never on its sign-in page.
+The Gem's address shows the Uru bar where the release switch
+`gem_bar_on_address` is on, as in Production. A Gem with its own sign-in shows
+the bar after the visitor signs in, never on its sign-in page. To hide the bar,
+see `bar_hidden` in [Trust page](#trust-page).
 
 ## Workspace approval and link rules
 

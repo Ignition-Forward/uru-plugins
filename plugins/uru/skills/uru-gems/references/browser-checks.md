@@ -34,6 +34,16 @@ Only `version_id` is required. `page_path` is `/` when you leave it out.
   If your server code catches the error, the call is not in the list.
 - Code that calls another service with its own secret does run. Do not click
   such a button in a check.
+- `with_sample_rows` is a second look at the same page, without the steps. Uru
+  puts up to 30 sample rows in each table that `uru.json` declares, and takes
+  them away after the look. Read `views[].text` there: a sum or a word that does
+  not fit the rows, such as "$0.00 due" beside an unpaid bill, is not in
+  `problems`. A page that is too wide only with rows is in the main `problems`.
+  An error in this look can come from a sample text that does not have the form
+  your code expects, so check that first. `tables_without_sample_rows` lists the
+  tables that got none. It is `null` when the Gem declares no tables, or when
+  the first look did not open the page or took too long. Empty `views` mean
+  that the second look did not finish.
 - `other_sites_not_opened` lists other sites that the page asks for. The
   check does not open them, so a map or a font from there is missing in the
   picture.

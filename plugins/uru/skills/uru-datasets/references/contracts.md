@@ -65,12 +65,21 @@ delete is a soft delete.
 The tool accepts up to 1,000 rows per write. Keep the request body under
 1 MB. It validates values before it starts a change. Date values use
 `YYYY-MM-DD`. Datetime values use UTC with milliseconds. A successful tool
-reply means the database finished the change.
+reply without a `status` means the database finished the change.
+
+A reply with `status: "running"` means Uru accepted the write and still runs
+it. This can happen during an Uru release. It is not an error. Do not send the write again. Read `dataset_job_get` with the reply's
+`dataset_id` and `job_id` until the state is `succeeded`, `failed` or
+`cancelled`. Say that the change is saved only after it is `succeeded`. If you
+cannot read the job, say that the change is not confirmed. Gem code gets the
+error `job_timeout` instead, with the same `job_id`.
 
 Pass an optional `idempotency_key` (a retry key of 1 to 128 UTF-8 bytes) to
 `dataset_rows`. If you lose the reply, repeat the same request with the same
-key. Use a new key for a new change. If you have no key, check the target
-rows and `dataset_history` before you write again. Apply only missing changes.
+key. Use a new key for a new change. Uru cannot recognize a repeat that has a
+new key or no key: a repeated insert adds the rows twice. If you have no key,
+check the target rows and `dataset_history` before you write again. Apply only
+missing changes.
 
 Tool upsert uses `row_id` for record identity and `fields` for customer values,
 so a business property named `id` can keep its name in tool input.

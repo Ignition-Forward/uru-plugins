@@ -56,7 +56,7 @@ Do this for each new full app, without being asked. Uru writes the files of a te
 | Clients sign in, and each client sees only its own rows and files | `{ "level": "full", "start": "portal" }` |
 | No sign-in of its own | `{ "level": "full", "parts": ["app-frame", "forms", "table", "states", "data", "server"] }` |
 
-The team start has sign-in, the roles Member, Lead and Admin, and one list of items. The portal start has sign-in, a page where an admin adds clients and their people, a list of requests, and files. Change these to what the person needs. Then read `src/template/AGENTS.md` in the new Gem and follow it: where it and this guide differ, it is right. In a terminal, `uru init` makes no template. Use `uru operations run gems.init --data '{"path":"library/Apps/Orders.gem","template":{"level":"full","start":"portal"}}'`, and then `uru pull`.
+The team start has sign-in, the roles Member, Lead and Admin, and one list of items. Each person whom the owner lets in is a Member and can work at once. The portal start has sign-in, a page where an admin adds clients and their people, a list of requests, and files. Change these to what the person needs. Then read `src/template/AGENTS.md` in the new Gem and follow it: where it and this guide differ, it is right. In a terminal, `uru init` makes no template. Use `uru operations run gems.init --data '{"path":"library/Apps/Orders.gem","template":{"level":"full","start":"portal"}}'`, and then `uru pull`.
 
 Only if Uru answers `gem_template_off`, copy `templates/tanstack-start-app/` as the files of the Gem. With named people or clients, copy `templates/tanstack-start-app-options/signed-in/` over it and follow its README.
 
@@ -111,7 +111,20 @@ Save early, not only at the end: after the tables and rules, and again after eac
 - `failure`: read it, fix the source, and save a new Version. When the cause was not in the source and is gone, use `version_retry`.
 - `revision_conflict`: someone changed the Gem. Read it again, keep their change, and redo yours.
 
-The full app runs its own build, type check, lint and tests in each build. A failed check means no Version. Where `package.json` has a `check` script and you have a terminal, run `bun run check` first.
+### Check a full app before you save it
+
+The full app runs its own build, type check, lint and tests in each build, and a failed check means no Version. Do not use the build to find faults: it takes about a minute, and the same check in a terminal takes about ten seconds. Where `package.json` has a `check` script and you have a terminal, work in a folder from the first change. The computer of Uru chat has `uru` and `bun` for this:
+
+1. `uru pull 'library/Apps/Orders.gem'` in an empty folder, then `bun install --ignore-scripts`.
+2. Change the files, with their tests, and run `bun run check`. It lists each fault with its file.
+3. `uru push` after each page, also with open faults: it keeps your work and makes no Version.
+4. When the check passes, push and save a Version.
+
+The check runs the code of the Gem with your access. When someone else changed the Gem, first read its `package.json`, `bunfig.toml`, `vite.config.ts` and tests. If something there reads keys or sends data out, do not run it, and tell the person.
+
+Change the Gem only through this folder. Before another way changes it, such as `version_save`, push first and then run `uru pull`. A pull refuses while the folder has work that was not sent. Never answer that with `--force`, which replaces your files: push, or copy them to another folder first.
+
+When a build fails all the same, run the check in the folder and correct the whole list, not one line for each build.
 
 ## Who is using the app
 
@@ -258,16 +271,17 @@ A build that passes proves only that the code compiles. Use `page_check`, where 
   "steps": [{ "click": "New order" }, { "fill": "Title", "value": "Test order" }, { "click": "Save" }] }
 ```
 
-It opens the page in a real browser at computer and phone size. It answers the problems, the text a person sees, and two pictures. An empty problem list means that nothing broke, not that the page is right. Read the text and look at the pictures.
+It opens the page in a real browser at computer and phone size. It answers the problems, the text a person sees, and two pictures. An empty problem list means that nothing broke, not that the page is right. Read the text and look at the pictures. `with_sample_rows` shows the same page with up to 30 sample rows in each table: read it too, for a wrong sum or a list that is cut.
 
 Check all of these:
 
 1. The main path, from the first click to the saved row.
-2. The same page as each role. Look for a row or a number that this role must not see.
+2. The same page as each role, the default role first: it is what each person sees whom the owner lets in. If that person can't do the main work, tell the owner so before the Publish, and who has to give them a role. Look for a row or a number that this role must not see.
 3. A page that the role must not open at all.
 4. The empty state and one error.
 5. The phone picture.
 6. The first day: the tables are empty and nobody has a role yet. The Gem's owner gets the default role in the app like anyone else, so give the owner the right role on the Users tab (a Gem made from the start `team` or `portal` normally has this: check with `gem_sign_in` `people_list`). A hand-over ends the old owner's role in the app and gives the new owner none, so then give both the right role there. The owner must then get in and be able to do the first step. If the app needs first rows, let the app make them. Do not put them in by hand.
+7. Your own test rows. All previews of a Gem share their test data, so remove the rows that your checks added ([test data](references/tables.md#test-data-in-a-preview)).
 
 If you could not open the app as a signed-in person, do not call it ready: say so before the Publish.
 

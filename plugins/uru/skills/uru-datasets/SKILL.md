@@ -20,18 +20,34 @@ history, and saved writes.
 2. Read its metadata and schema with `dataset_get`.
 3. Query rows with `dataset_query`. Use server filters, sort, pages, totals, and aggregates.
 4. Change rows with `dataset_rows`.
-5. Read saved changes with `dataset_history`.
-6. Restore a supported saved state with `dataset_restore`.
+5. Read saved changes with `dataset_history`; with `change_id` it shows
+   what one change did, and with `row_id` it lists the changes of one row.
+6. Restore a supported saved state with `dataset_restore`. For one deleted
+   column, list them with `dataset_history` `deleted_columns: true` and use
+   `dataset_manage` `op: restore_column`.
 7. For long work, use `dataset_jobs`, `dataset_job_get`, or `dataset_job_cancel`.
 
 Use `dataset_manage` with `op: create` to create a Dataset. Use
-`dataset_manage` with `op: update` to change metadata or schema. Use
-`dataset_external_source_get`, `dataset_external_source_put`, and
-`dataset_external_source_test` to manage a connected source. Use
-`dataset_external_source_sync` to start a refresh. It returns a command ID and
-job ID. Read [the contracts](references/contracts.md) before you poll, retry,
-or cancel that job. A move to another workspace ends the connected source: the
-Dataset keeps only the rows saved in Uru. Tell the person before the move.
+`dataset_manage` with `op: update` to change metadata or schema. Read
+[the contracts](references/contracts.md) before you poll, retry, or cancel a
+job.
+
+A Dataset can also stand for a table or view of the person's own Postgres.
+Use `connected_databases` for it: `op: list` for the databases they connected,
+`op: tables` for the tables that one login reads, `op: add_tables` to put tables
+in the Library, `op: reload_columns` after a column changed there, and
+`op: remove` to take the connection out. Uru reads the rows live and keeps no
+copy, so read them with `dataset_query` (filters, sort, search and pages) and
+never write to them: a write answers that nothing changed. History, SQL, import,
+restore and file export do not work on them. A person shares such a Dataset like any other, and
+each reader reads with the login of the person who connected it. You cannot
+connect a database: it takes a password. Ask the person to open New Dataset in
+the Library and pick Your own Postgres (it needs the New Gem page option on
+Settings > You > Early features), or to run `uru datasets databases connect` with the
+password in `URU_OUTSIDE_DB_PASSWORD`. Never ask for that password in chat. In
+`uru` the operations are `datasets.databases_list`, `datasets.databases_tables`,
+`datasets.databases_add_tables`, `datasets.databases_reload_columns` and
+`datasets.databases_remove`.
 
 Use `dataset_sql` for one read-only SELECT or WITH statement. Use
 `dataset_sql_write` for one INSERT, UPDATE, or DELETE statement. A SQL write
@@ -40,6 +56,12 @@ rows. Its changes to one Dataset save as one revision, or none of them save.
 Pass an `idempotency_key` with each SQL write, and reuse it only to recover
 that write after a lost reply. Read the SQL write rules in
 [the contracts](references/contracts.md).
+
+A statement over a large Dataset is faster when it names what it needs: put
+`WHERE dataset_id = '<id>'` on each `dataset_rows`, and read single fields with
+`data->>'Field name'`, not all of `data`. `dataset_sql_too_many_rows` and
+`dataset_sql_needs_memory` mean that the statement reads or collects too much:
+name fewer Datasets and fields, or group first.
 
 ## Files
 
@@ -86,7 +108,7 @@ groups and a layout, never rows. Each read runs as the reader.
   their own view, or does not own or edit the Dataset.
 - Shared views (`dataset_readers`, or `listed` with `member_user_ids`) need
   owner or editor access.
-- `kind: board` with `board_column` (a select or status column) shows the
+- `kind: list` shows each record on one line. `kind: board` with `board_column` (a select or status column) shows the
   rows as a board, one lane for each value. A board view must show that
   column.
 - A change that leaves out `query`, `kind`, `audience` or `member_user_ids`
@@ -102,6 +124,9 @@ groups and a layout, never rows. Each read runs as the reader.
   or `fields`.
 - Use `op: delete` with `row_ids` for a soft delete.
 - Use `op: restore` with `row_ids` to restore deleted rows.
+- Use `op: undo` with a `change_id` from `dataset_history` to take one whole
+  change back. Later changes stay, and `skipped_rows` names those rows. Tell
+  the person which rows did not go back.
 - A successful `dataset_rows` call means the database finished the change.
 - If a reply is lost, inspect current rows and history before you apply the write again.
 
@@ -115,7 +140,11 @@ groups and a layout, never rows. Each read runs as the reader.
 - A person can turn on "Only people can change this" for a Dataset. Then
   every agent write gets `dataset_locked_for_agents` (403) and changes
   nothing. Do not retry. Tell the person what you wanted to change; they can
-  make it, or turn the lock off on the Dataset page.
+  make it, or turn the lock off on the Dataset page. The lock stops
+  `workspace_tables` writes, batches, restores and table changes on a table
+  that a Gem made too, and `table_restore` of a Gem that uses it;
+  `check_change` and reads still work. The lock does not stop a Publish
+  that changes the table's fields, or a delete that cascades into the table.
 
 ## Workspace tables
 
@@ -128,15 +157,47 @@ Datasets. No SQL text is sent to them.
   you cannot open. Read and change a moved Dataset with the Dataset tools:
   the table calls refuse it (`workspace_table_is_dataset`). `op: read` reads rows; the row rules of the table decide
   which rows you see.
-- `workspace_tables` `op: insert`, `update` and `delete` change rows. They ask
+- A `where` entry is a condition (`{ "column", "op", "value" }`) or a group:
+  `{ "or": [...] }`, `{ "and": [...] }` or `{ "not": ... }`. The comparisons are
+  `eq`, `neq`, `lt`, `lte`, `gt`, `gte`, `in`, `not_in`, `like`, `ilike`,
+  `contains`, `overlaps`, `is_null` and `not_null`. `contains` finds a text in
+  any letter case. On a choice list or a relation field (row ids), `contains`
+  wants every value and `overlaps` wants one or more. `neq`, `not_in` and `not`
+  leave out rows with no value, as in PostgreSQL. A change or delete can't
+  filter by a relation field: read the ids first.
+- `op: sql` reads several tables with one read-only `SELECT`, where it is on:
+  `{ "op": "sql", "query": "SELECT c.name, count(*) AS orders FROM orders o
+  JOIN customers c ON c.id = ANY (o.customer) GROUP BY c.name", "params": [] }`.
+  Name tables and columns as `op: list` shows them; a relation field is a
+  `uuid[]`. Put values in `params` as `$1`. A table that holds a moved Dataset
+  is refused: use `dataset_sql` for it. For one table, prefer `read` and
+  `aggregate`.
+- `op: aggregate` groups by a period with
+  `{ "column": "paid_at", "granularity": "month", "time_zone":
+  "America/New_York" }` in `group_by` (hour, day, week from Monday, month,
+  quarter, year). Ask or look up the person's time zone; without it the days
+  are UTC days. `having` keeps groups by their totals. A period with no rows is
+  not in the answer.
+- `with` on `op: read` gives linked rows in place of ids:
+  `{ "orders": { "columns": ["title"], "where": [...], "order_by": [...],
+  "limit": 5, "with": { "product": {} } } }`. `where` and `limit` are for the
+  linked rows of each row, and the row itself stays. 4 levels deep at most.
+- `workspace_tables` `op: insert`, `upsert`, `update` and `delete` change rows. They ask
   the person first unless the person's asking level is never ask. `update` and
   `delete` need at least one condition and change at most 1000 rows; past
   that they save nothing (`workspace_table_too_many_rows`). A workspace takes
   at most 100 table calls a second (`workspace_tables_rate_limited`: wait the
   retry time).
+- `workspace_tables` `op: upsert` adds rows, or changes the row that has the
+  same values in the `on_conflict` columns (`id` when left out). These columns
+  need a unique index, else it fails with `workspace_table_bad_conflict`. A row
+  that exists gets only the columns you send; `ignore_duplicates: true` leaves
+  it as it is. Send every required field, also when the row exists.
+- `returning: true`, or a list of columns, on an insert, upsert, update or
+  delete answers with the saved rows. A choice list takes a list of texts.
 - `workspace_tables` `op: batch` saves steps on one or more tables all or
-  none, with a `batch_key` that saves once. Where `gem_table_transactions` is
-  on, a step `{ "op": "read", "table": "products", "where": [...], "limit": 1,
+  none, with a `batch_key` that saves once. An `upsert` step takes
+  `onConflict` and `ignoreDuplicates`. A step `{ "op": "read", "table": "products", "where": [...], "limit": 1,
   "lock": "update" }` reads and locks rows, a later step uses a cell it read
   (`{ "$step": 0, "row": 0, "column": "stock" }`, also in
   `{ "$subtract": [<value>, 2] }`), and `{ "op": "assert", "name":
@@ -144,9 +205,7 @@ Datasets. No SQL text is sent to them.
   batch when it does not hold (`workspace_table_assert_failed`). Take stock,
   then write the order: read the product with a lock, assert `stock >= qty`,
   update it to `stock - qty` with `id` and `expected` from the read, and
-  insert the order. A held lock fails with `workspace_table_lock_timeout`;
-  where the switch is off these steps fail with
-  `workspace_table_transactions_off`.
+  insert the order. A held lock fails with `workspace_table_lock_timeout`.
 - A workspace owner or admin changes a table. First run `op: check_change`
   with `change` and `expected_version`: Uru runs the change in the database and
   rolls it back. The answer gives the same `expected_version` to send again.
@@ -169,8 +228,11 @@ Datasets. No SQL text is sent to them.
   `dataset_get` answer says so, the Dataset tools do the rest too.
   `dataset_manage` `op: update` changes columns: send only the properties to
   add or change, and name the ones to delete in `remove_properties`. A
-  left-out column stays. `dataset_history` with `row_id` lists the changes of
-  one row, and `dataset_rows` `op: restore` brings deleted rows back, or with an
+  left-out column stays. `dataset_get` with `include: ["gems"]` names the
+  Gems that use the table. `dataset_history` lists the changes of the
+  table, one save as one change, shows one with `change_id`, and with `row_id`
+  lists the changes of one row. `dataset_rows` `op: undo` takes the change
+  with that `change_id` back, and `op: restore` brings deleted rows back, or with an
   `entry_id` sets back the fields that this change of one row changed. The
   column changes of one call are saved together or not at all. The answer
   `dataset_table_partly_saved` names the rows that a restore brought back
@@ -180,8 +242,7 @@ Datasets. No SQL text is sent to them.
 - `set_row_rule` lets one Gem reach only the rows its rule allows: `all_rows`,
   `own_rows` with a `column`, or `field_matches` with a `column` and
   `viewerAttribute` `user_id` or `email`. A table with no rule gives a Gem no
-  rows. A Gem's live table updates follow the same rule: with the release
-  switch `gem_table_live_rows`, a viewer hears only of changes to rows the
+  rows. A Gem's live table updates follow the same rule: a viewer hears only of changes to rows the
   rule shows them (now or just before the change).
   `remove_row_rule` takes a rule away. `set_named_row_rule` adds a named rule (who: `member`, `gem`,
   `app_user`, `share_recipient`, `link_visitor`; optional Gem `roles`;
@@ -197,9 +258,8 @@ Datasets. No SQL text is sent to them.
   each value in place. When a row holds a value the new type cannot take,
   nothing changes (`workspace_table_values_do_not_convert`, with the first
   rows): fix or clear those values, or add a new field and retire the old one.
-- Where table constraints are on for the workspace, three changes set field
-  rules that the database keeps on every write (else
-  `workspace_table_constraints_off`). `set_field_on_delete` with `onDelete`
+- Three changes set field rules that the database keeps on every write.
+  `set_field_on_delete` with `onDelete`
   `unlink`, `restrict` or `cascade` chooses what deleting a row of the linked
   table does to the rows that link to it: remove the links, refuse the delete
   (`workspace_table_delete_restricted`), or delete them too under your row
@@ -216,8 +276,7 @@ Datasets. No SQL text is sent to them.
   `set_field_default` sets `{ "value": ... }`, `{ "now": true }` or `{
   "viewer": "user_id" | "email" }`, or `null` to remove it. `op: list` shows
   a field's rules in `rules`.
-- Where table schema steps are on for the workspace (else
-  `workspace_table_schema_steps_off`), `rename_table` (`to`) and
+- `rename_table` (`to`) and
   `rename_column` (column, `to`) rename a table or a field, relation fields
   and linked tables too; row rules, indexes, links, formulas and row history
   follow, and a call with the old name fails with `workspace_table_renamed`,
@@ -239,6 +298,20 @@ Datasets. No SQL text is sent to them.
   `expected` with the current `row_version` to restore over the change. A
   table made before row history began keeps none, so a delete there cannot be
   undone.
+- To record who saw which rows, the owner of a Dataset or table, or a
+  workspace owner or admin, runs `workspace_tables` `op: access_record` with
+  `table` or `dataset_id` and `recording: true`. It asks first. The record is
+  off until then, and reads from before it are not known. Read the list with
+  `workspace_tables_query` `op: access`, newest first; narrow it with `row`,
+  `person` (the `key` of `by` or `onBehalfOf`) and `show` (`seen` or
+  `changed`). An entry names the person or the Gem, the rows and the time,
+  never a value, and stays 1 year. `onBehalfOf` is the signed-in person
+  whose request made the Gem read; when it is null, no person is known, so
+  say that and do not guess. An entry says that Uru sent the rows, not that a
+  person looked at each one. While the record is on, a read whose entry
+  cannot be saved gives no rows (`workspace_table_access_not_kept`): try
+  again. The workspace needs the `table_access_record` switch. CLI: `uru
+  tables access <table | dataset-id>`, with `--on` or `--off`.
 - To put all the tables of one Gem back to one time, use the Gem's table
   restore (`gem_query op="table_restore_plan"`, then `gem_control_plane
   op="table_restore"`; see the uru-gems skill, "Put a Gem's tables back to one

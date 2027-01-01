@@ -107,6 +107,21 @@ To see what changed before you save or publish, read with `gem_query`:
 - `fs_status` and `fs_diff`: Current against the `base` you name: `live` (the
   published source), `last_build`, or a `source_revision_id`.
 - `edits_list` and `edit_get`: the Edits in Current, one coherent change each.
+- `edit_restore` (`gem_control_plane`) with `edit_id` and
+  `base_source_revision_id` (the newest Edit you read): the files of that Edit
+  become a new Edit on top. The Edits after it stay in the list, and no Version
+  changes.
+- `version_delete` (`gem_control_plane`): deletes a saved Version for good. It
+  refuses the newest Version, and one that is published, shared or in use. The
+  first call deletes nothing and answers a `confirmation_token`. Tell the person
+  what goes, and send the token only after they agree.
+- `live_preview` and `live_preview_start`: the live preview of a Gem that runs
+  on a server (`uru gems live-preview show|start`). Each save shows there
+  without a build, and people still see the published Version. The address is
+  private and works for 15 minutes.
+- `support_bundle`: the diagnostics file of a Gem, with its Release, builds,
+  checks, runs and log lines, and secrets taken out. The answer holds the main
+  facts; `uru gems diagnostics --out <file>` saves the whole file.
 - `versions_list`, `version_get`, and `version_diff` (`from_version_id` and
   `to_version_id`): the
   saved Versions and what one changed from another.
@@ -124,7 +139,10 @@ When a save or build fails and its answer is not enough, read `build_logs`
 `hosted_job_id`), `build_inspect` (the runtime contract and Release
 overview), and `build_steps` (each save, build and publish wait with its
 time and cause; owners and editors see the same log under Build steps on the
-Gem's Usage tab; Uru keeps each step for 90 days after it ends). `deployment_status` (`uru gems status`) reads the live
+Gem's Usage view; Uru keeps each step for 90 days after it ends).
+`version_log` with a `version_id` (`uru gems versions log`) has what the
+install and the build of one Version printed, line by line, also for a good
+build and while it runs. `deployment_status` (`uru gems status`) reads the live
 deployment, its checks, its runs and its recent logs; `checks` reads the
 checks of one deployment or Version.
 
@@ -191,6 +209,9 @@ To settle it:
 
 `op="draft_update"` joins the other chats' saved changes into your copy
 before the turn ends. `op="draft_discard"` drops your copy and leaves the Gem
-as it is; ask the user first. These ops work only from the chat that holds
-the copy. Outside a chat, `draft_status` lists every open chat copy of the
-Gem (`uru gems copies` on the CLI).
+as it is; ask the user first. Outside that chat, `draft_status` lists every
+open chat copy of the Gem (`uru gems copies` on the CLI). Send its `draft_id`
+to look at one or end it: `draft_compare` lists the files it changed, or with
+`file_path` answers both texts of one file, and `draft_discard` drops it with
+its unsaved changes. Only the person who started that chat can drop its copy
+from outside. `draft_update` and `draft_resolve` work only from the chat.

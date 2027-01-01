@@ -47,14 +47,20 @@ Share a Gem with one client:
 - Each of the `rows` of `gem_list` has `id` (send it as `row_id`), `kind`
   (`person`, `contact`, `workspace`, `organization`), `role` (`owner` on the
   owner's own row, `editor`, `viewer`), `version` (null: the newest
-  published), `expires_at`, `paused_at`, `app_refusal` (`removed` or
-  `blocked` when the people list of the Gem's own sign-in refuses the person;
-  else null), `added_at`, `added_by` (`user_id`
+  published), `expires_at`, `paused_at`, `app_account` (the
+  person's account in the Gem's own sign-in: `person_id` and `state`, one of
+  `none`, `invited`, `active`, `paused`, `ended`, `removed`, `blocked`; null
+  when the Gem has no sign-in), `added_at`, `added_by` (`user_id`
   and `name` of who added the row; null for the owner row and older rows),
   and `source_company` when a company added it. `general` has `access`,
   `passcode`, `ask_email`, `read_receipts`, `allow_questions`,
-  `viewers_can_copy`, `link_preview_enabled` and `editors_can_share`.
-  `can_share` says whether you may change the list.
+  `question_emails`, `viewers_can_copy`, `link_preview_enabled` and `editors_can_share`.
+  `can_share` says whether you may change the list. `app_decides` true: the
+  Gem is Restricted and its own sign-in alone decides who uses the app. A share then puts the Gem
+  in the person's Uru Library and gives no app account, and a row's Version
+  and pause and General access change nothing in the app. To let the person
+  in, use `gem_sign_in op=person_invite`. A role on a share is refused there:
+  use `gem_sign_in op=person_role_set`.
 - `gem_list_add` takes `entries`, each one of `{"email"}`,
   `{"contact_id"}`, `{"company_id"}` (its contacts that have an email,
   added once; later contacts are not added), `{"workspace_id"}` or
@@ -123,6 +129,10 @@ the first Viewer.
 - `allow_questions` (`--questions` or `--no-questions`): Viewers can send a
   question from the Gem to its owner's inbox. Off for a new list. See
   [Answer a question](#answer-a-question).
+- `question_emails` (`--question-emails` or `--no-question-emails`): each
+  question also goes to the owner by email; false sends it to the Uru inbox
+  only. On until you turn it off, and kept while questions are off. An owner
+  who turned Sharing emails off in Settings gets no email.
 - `viewers_can_copy` (`--viewers-can-copy` or `--viewers-cannot-copy`): Viewers
   can copy the Gem.
 - `link_preview_enabled` (`--show-thumbnail` or `--hide-thumbnail`): the Gem's
@@ -134,8 +144,10 @@ changes `access` or the passcode. Only the owner changes "Editors can share"
 
 ## Answer a question
 
-A question from a Viewer lands in the Activity of the Gem's owner. On an older
-Gem with no share list, it goes to the person who shared the Gem.
+A question from a Viewer lands in the Activity of the Gem's owner, and goes to
+them by email while `question_emails` is on. On an older Gem with no share
+list, both go to the person who shared the Gem. The answer is typed in Uru: a
+reply to the email reaches nobody.
 
 1. List the questions: `home_activity_query op="activity_list"` with
    `tab: "shared"` (`uru home activity-list --data '{"tab":"shared"}'`). Take
@@ -155,6 +167,14 @@ it by email. A question takes one answer, so other words get 409
 `share_question_answered`. When the answer says the email did not go, the same
 call again with the same words tries the email again. A comment on a page of
 the Gem (`details.kind` `gem_page_comment`) takes no answer here.
+
+To ask about a Gem that somebody shared with your person, use
+`library_collab op="gem_question_ask"` with `item_id` (of its card in
+`sharing_query op="received_list"`) and `question`
+(`uru shares questions ask`). The question and the email address of your person
+go to the owner or sender. Show the words, ask first, and only then send
+`share_address: true`. `sharing_query op="gem_questions_sent"` reads the
+questions with their answers.
 
 ## People, Versions and Publish
 
@@ -271,7 +291,8 @@ An Editor (`role: "editor"` on the list) changes the Gem, not only opens it.
 
 ## Gems in a shared folder or Bundle
 
-A folder or Bundle share reaches the Gems inside it. Each such Gem opens
+A folder or Bundle share reaches the Gems inside it. An Editor of the folder
+is an Editor of each Gem in it. For everyone else each such Gem opens
 as a view-only Gem link that follows the Gem. It starts on the Gem's published
 Version, or on its newest ready Version when the Gem has no published Version.
 After that only a publish moves it. Nobody reaches its source through the
@@ -326,13 +347,18 @@ state.
 
 ## Addresses and custom domains
 
-The two edge classes get a public URL and can take a custom domain. The domain
-must be a public exact subdomain with at least three labels, such as
-`app.example.com`. An apex, non-public, or serverful custom domain is refused.
+Every hosted Gem gets a public URL and can take a custom domain, also a Gem with
+its own server. The domain is a bare domain (`example.com`) or a name below it
+(`app.example.com`); a non-public name is refused. A bare domain needs an
+`ALIAS` record (also called ANAME or a flattened CNAME) to the target, because
+DNS allows no CNAME there. When the DNS provider has none, add
+`www.example.com` and let the provider forward the bare domain to it.
 `gem_control_plane op="domains_set"` takes the hostname only and resolves the
-current ready Release. Add the CNAME and TXT records that `gem_query
-op="domains_list"` shows, then run `gem_control_plane op="domains_check"` with
-the domain's `app_domain_id` from `domains_list` until the domain is `active`. The first active domain (or
+current ready Release. Add the ALIAS or CNAME and the TXT records that `gem_query
+op="address_show"` shows (in Cloudflare, with the proxy off), then run `gem_control_plane op="domains_check"` with
+the domain's `app_domain_id` from `domains_list` until the domain is `active`. `proxied`
+means that another service, such as the Cloudflare proxy, stands in front: the domain then forwards to
+the Gem's Uru address until the person turns that proxy off. The first active domain (or
 the primary one) becomes the Gem's address: the Uru Gem host and every other
 active domain redirect to it. The share list still decides who can open the Gem
 there, and the Gem's sign-in works there with third-party cookies blocked. Hosting on a custom
@@ -372,8 +398,7 @@ way to make the Uru address serve while a domain is Live. `who_can_open` does
 not count an expired link, and while the Gem's owner is not a member of its
 workspace it counts only the workspace's own people.
 
-The Gem's address shows the Uru bar where the release switch
-`gem_bar_on_address` is on, as in Production. A Gem with its own sign-in shows
+The Gem's address shows the Uru bar. A Gem with its own sign-in shows
 the bar after the visitor signs in, never on its sign-in page. To hide the bar,
 see `bar_hidden` in [Trust page](#trust-page).
 

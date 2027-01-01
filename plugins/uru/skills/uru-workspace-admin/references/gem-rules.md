@@ -13,13 +13,12 @@ Workspace > Gems, or asks you to do it. Read them with `gem_query`
 person may change them. Change them with `gem_control_plane`
 `op="admin_rules_save"` and only the rules to change (CLI: `uru gems
 admin-rules show` and `save`). Only an Owner or Admin can save, and only when
-the person asks. An Auditor reads the first three approval rules in
+the person asks. An Auditor reads the three approval rules in
 the workspace settings on the Audit page, and no other Gem rule.
 
 ## Approval rules
 
-The first three rules are off by default. The outside host rule is on by
-default. When a rule is on, the change waits until an Owner or Admin
+The three rules are off by default. When a rule is on, the change waits until an Owner or Admin
 approves it for that Gem:
 
 | Rule | What waits |
@@ -27,7 +26,13 @@ approves it for that Gem:
 | Approve before a Gem opens to anyone with the link | A link that anyone can open |
 | Approve before a Gem adds people outside the workspace | Each outside address on a Share. Members never wait |
 | Approve before a Gem uses a new account | A connected account that the Gem does not use yet |
-| Approve before a Gem calls a new outside host (`approve_hosts`) | A preview or Release whose server code calls an outside host (uru.json `outboundHosts`) that no earlier Release of the Gem called. Each host is one request, so the admin sees the Gem's host list. A revoke takes effect at the Gem's next deploy |
+
+A Gem needs no approval to call an outside host that it names (uru.json
+`outboundHosts`), its own outside database, a log drain or a problem webhook.
+Only a host that an Owner or Admin denied or took back for a Gem (kind
+`outbound_host`) stays refused for that Gem. It takes effect at the Gem's
+next deploy, or the next time someone sets or turns on that drain or webhook,
+and it ends when an Owner or Admin approves a new request for the host.
 
 The Owner or Admin decides each waiting request in the same screen section, or
 with `gem_control_plane` `op="approval_decide"`. Decide a request only as the

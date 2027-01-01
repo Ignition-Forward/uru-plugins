@@ -4,6 +4,7 @@
 
 - [What the activity record holds](#what-the-activity-record-holds)
 - [Who reads it](#who-reads-it)
+- [Who saw which rows](#who-saw-which-rows)
 - [Workspace Auditors](#workspace-auditors)
 - [Export the activity record](#export-the-activity-record)
 - [Gem parts list for a security review](#gem-parts-list-for-a-security-review)
@@ -36,6 +37,16 @@ rows too.
 - `workspace_audit` and `uru audit` give the rows of the workspace without the
   details (`metadata`), the device and what the Organization did to it. The
   workspace settings that they read list the live roll-up grants.
+
+## Who saw which rows
+
+The activity record does not say who read the rows of a Dataset. A workspace
+Owner or Admin, or the owner of the Dataset, turns that record on for one
+Dataset or table with `workspace_tables` `op: access_record`, and reads it
+with `workspace_tables_query` `op: access` (CLI `uru tables access`). See the
+uru-datasets skill. The activity record has a row for each time someone turns
+it on or off. An Owner or Admin who does not own the Dataset sees row ids, not
+titles. Auditors do not read this list.
 
 ## Workspace Auditors
 
@@ -73,7 +84,8 @@ of one workspace as CSV or JSON with `workspace_audit` `op=export_activity` or
 ## Gem parts list for a security review
 
 A Gem Editor exports the software parts list (SBOM) of a Gem Version for a
-client's security review: Download parts list on the Gem's Advanced tab,
+client's security review: Download parts list on the Gem's Advanced tab
+(on the new Gem page, Settings > For developers),
 `gem_query` `op=parts_list`, or `uru gems parts`.
 
 - The file is CycloneDX 1.6 JSON made from the Version's `bun.lock`: each

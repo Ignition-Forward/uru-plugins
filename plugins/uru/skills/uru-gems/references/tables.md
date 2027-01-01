@@ -16,12 +16,11 @@
 A workspace table is a typed table of the Gem's workspace: the same table an
 Agent makes with `workspace_tables` and reads with `workspace_tables_query`.
 Declare `"workspaceTables": "read"` or `"write"` in `uru.json`, then call
-`uru.tables` from server code. No SQL text is sent: a call names the table, the
+`uru.tables` from server code. Except for `uru.tables.sql`, no SQL text is sent: a call names the table, the
 columns, the conditions and the order.
 
-An app of a team needs that server code: in the Library, a call from the page
-[never runs as a member](#tables-from-the-gems-page), so a rule for members
-does not open the table to it.
+A Gem with no server code calls the same tables from its page. See
+[who a page call runs as](#tables-from-the-gems-page).
 
 ```ts
 const uru = createUruServerContext(env, { request });
@@ -59,8 +58,8 @@ await uru.tables.write({
     rule by viewer role, use a named row rule.
   The database applies the rule to every read and write, whatever conditions
   the call sends, and refuses a write that would put a row outside the rule.
-  A call as the Gem itself has no person, so only `all_rows` opens a table to
-  it. Uru adds an index on each column that a rule compares, so a read under
+  A call as the Gem itself, such as a job, has no person. Only `all_rows`, or a
+  named row rule whose `appliesTo` has `gem`, opens a table to it. Uru adds an index on each column that a rule compares, so a read under
   a rule does not scan the whole table. The rule column must be a text or uuid column, and it cannot be retired
   while a rule uses it.
 - The check before Publish reads these rules. An `all_rows` rule on a Gem
@@ -92,7 +91,9 @@ await uru.tables.write({
   - `appliesTo`: `member` (a workspace member), `gem` (the Gem's jobs),
     `app_user` (a person signed in to the Gem), `share_recipient` (a person a
     Share names), `link_visitor` (anyone with a Link; no id or email).
-  - `roles`: Gem role keys. Left out, any viewer of those kinds.
+  - `roles`: Gem role keys. Left out, any viewer of those kinds. `app_admin`
+    names the App admins of the Gem, who hold no other role: when every rule
+    names roles, add `app_admin` to one, or they see no rows.
   - `actions`: `read`, `insert`, `update`, `delete`. Each is its own database
     policy, so a read-only rule never lets a write through. That holds for
     links too: an update that sends only relation fields changes the links
@@ -100,7 +101,11 @@ await uru.tables.write({
   - `match`: `"all_rows"`, `{ "all": [...] }` or `{ "any": [...] }` of
     conditions: `{ column, equals: { viewer: "user_id" | "email" | "gem_role" } }`,
     `{ column, equals: { value } }` or `{ column, in: { values } }`. A value
-    must fit the column type (text, uuid, number, true/false, date).
+    must fit the column type (text, uuid, number, true/false, date). On
+    `created_by`, `user_id` means the person who added the row, for `member`,
+    `app_user` and `share_recipient`. One person who comes in as two of these
+    kinds has the rows of each kind apart. For such people compare an email
+    column with `{ viewer: "email" }`.
   - A people list: use it when many people
     each see the rows of one or more clients, teams or projects. Keep one row
     for each person and client in a table of the Gem, and let the rule read it:
@@ -129,17 +134,54 @@ await uru.tables.write({
     `link_visitor` cannot use a people list. Give the team its own rule, such
     as `"all_rows"` for `member`, so nobody on the team is locked out.
     See [what this list may hold](#a-people-list-says-which-rows-never-which-role).
-  `remove_named_row_rule` takes `table`, `artifactId` and `name`, also while
-  the switch is off, so turning the switch off never leaves a rule you cannot
-  take away. A rule for `gem` or an outside viewer kind is checked like an
+  `remove_named_row_rule` takes `table`, `artifactId` and `name`. A rule for `gem` or an outside viewer kind is checked like an
   `all_rows` rule (GS-C7): `"all_rows"` warns and is refused while the GS-C7
   switch is on; a match that opens rows by fixed values only (for example
   `status` in `["open"]`), whoever the viewer is, only warns. A rule set
   with `set_row_rule` keeps its meaning: it reaches members and jobs only and
   never opens a row to an outside viewer. `op: list` gives each named rule in
   plain words (`namedRules[].words`).
-- Limits: a read returns at most 1000 rows (100 by default); an insert takes
-  at most 100 rows; an update or delete needs at least one condition and
+- Add a row, or change it when it exists, with `op: 'upsert'`. Never read
+  first and then insert or update: two calls at once then save it twice.
+
+  ```ts
+  const { rows } = await uru.tables.write({
+    table: 'customers',
+    op: 'upsert',
+    onConflict: ['email'],
+    rows: [{ email, name }],
+    returning: ['id', 'name'],
+  });
+  ```
+
+  - `onConflict` names the columns that decide "the same row" (`id` when left
+    out). They need a unique index over exactly these columns, else the call
+    fails with `workspace_table_bad_conflict`: add one with the table change
+    `create_index` and `unique: true`. On an email field, letter case does not count.
+  - A row that exists gets only the columns you send. `ignoreDuplicates: true`
+    leaves it as it is, and `count` and `rows` leave it out.
+  - Send every required field, also when the row exists. A row with no value in
+    a conflict column other than `id` is always new. Without `onConflict`,
+    each row needs its `id`.
+  - The same row twice in one call fails with `workspace_table_duplicate` and
+    saves nothing.
+  - A Gem needs a row rule with `insert`, `update` and `read`, and `write` in
+    `uru.json`. With `ignoreDuplicates`, `insert` and `read` are enough. A row
+    that exists but is hidden from the viewer refuses the call, or is left out
+    with `ignoreDuplicates`.
+- `returning: true`, or a list of columns, on an insert, upsert, update or
+  delete gives the saved rows in `rows`, with formulas and lookups, in the
+  order you sent new rows. A delete gives the rows as they were. It needs the
+  `read` action. An insert can also take an `id` you made (`crypto.randomUUID()`).
+- These are the names and the behaviour of Supabase (`upsert`, `onConflict`,
+  `ignoreDuplicates`) and PostgreSQL (`RETURNING`), with three
+  differences: `returning` stands in place of `.select()`; a row that leaves out
+  a conflict column is refused, not added; and with other `onConflict` columns
+  an `id` you send counts only for a new row. A batch takes
+  `upsert` as a step too. It has no `returning` (each step answers `id` and
+  `version`), and as an insert step it takes no relation field.
+- Limits: a read returns at most 1000 rows (100 by default); an insert or an
+  upsert takes at most 100 rows; an update or delete needs at least one condition and
   changes at most 1000 rows. When more rows match, it saves nothing and fails
   with `workspace_table_too_many_rows` (422): narrow the condition or change
   the rows in parts. A workspace takes at most 100 table calls a second across
@@ -150,6 +192,39 @@ await uru.tables.write({
   call fails with `workspace_tables_limit_unavailable` (503): try again. All
   published limits (tables, fields, rows, calls per second, time limits) are
   numbers at `GET /api/platform/workspace-tables/limits`.
+- Conditions: every entry of `where` must hold. An entry is a condition,
+  `{ column, op, value }`, or a group: `{ or: [...] }`, `{ and: [...] }` or
+  `{ not: ... }`, one inside the other (at most 100 in one `where`, 8 deep).
+  Filter in the read, never in Gem code after it.
+
+  ```ts
+  where: [
+    { or: [{ column: 'status', op: 'in', value: ['open', 'late'] }, { column: 'total', op: 'gt', value: 500 }] },
+    { not: { column: 'title', op: 'contains', value: 'test' } },
+    { column: 'customer', op: 'contains', value: customerId },
+  ],
+  ```
+
+  - `eq`, `neq`, `lt`, `lte`, `gt`, `gte`; `in` and `not_in` with a list of 1
+    to 100 values; `is_null` and `not_null` with no value.
+  - `contains` on a text finds what a person typed, in any letter case; `%` and
+    `_` are plain text. `like` and `ilike` take a pattern with `%` and `_`
+    (`ilike` ignores letter case). In a read, an empty `contains` text matches
+    every row that has a value; a change or a delete refuses it.
+  - On a choice list (`multiSelect`), a lookup of texts or a relation field, `contains` wants every
+    value you name and `overlaps` wants one or more of a list. A relation
+    field takes row ids: the third entry above gives the orders of one
+    customer. Only linked rows that the viewer may read count.
+  - Empty values follow PostgreSQL: `neq`, `not_in` and `not` leave out a row
+    with no value. To keep it, write
+    `{ or: [{ column: 'status', op: 'neq', value: 'done' }, { column: 'status', op: 'is_null' }] }`.
+  - A change, a delete and a batch step can't filter by a relation field
+    (`workspace_table_link_filter`): read the ids first, then name them with
+    `in` on `id`.
+  - The names are those of PostgreSQL and PostgREST, with three differences:
+    `contains` also searches a text, `like` takes `%` and not `*`, and `not_in`
+    refuses a null, because in SQL it would find no row at all. A row rule
+    writes its groups as `all` and `any`, and a data trigger says `nin`.
 - Pages: a read answers `{ rows, next }`. Send `next` as `after`, with the
   same `table`, `where`, `search` and `orderBy`, to read the rows after the
   page; `next` is null on the last page. Rows come in the `orderBy` order and
@@ -171,11 +246,41 @@ await uru.tables.write({
   may not read. Name only columns that the app shows this viewer: a match
   tells them that the value is there. Text, choice and number columns only;
   another column fails with `workspace_table_bad_search` (422). `offset` (at
-  most 100000) skips rows for a list with page numbers. Where the switch
-  `gem_table_search` is off, the call fails with `workspace_table_search_off`
-  (404): `gem_query` with `op: "features"` says whether it is on.
+  most 100000) skips rows for a list with page numbers.
   In a Gem from the template whose `~/template/uru/data` has `tableList`, use
   that with the `DataTable`: it does the search, the filters and the pages.
+- Search by meaning: add `by: 'meaning'` to the `search` of a read. It gives the
+  rows closest in meaning, the closest first, also when they share no word with
+  `text`: "wants money back" finds "asked for a refund".
+
+  ```ts
+  const { rows, scores } = await uru.tables.read({
+    table: 'notes',
+    search: { text: 'wants money back', columns: ['title', 'body'], by: 'meaning' },
+    limit: 10,
+  });
+  ```
+
+  List `text-embedding-3-small` in `bindings.ai_models`, or the read fails with
+  `gem_ai_model_not_declared` (422). It works for a page and for server code. Row rules apply first, as for each search. It is a
+  table read, so a viewer role needs no `"ai": true` for it.
+  `scores` holds one number for each row: 1 is the same meaning, 0 is none. There
+  is always a closest row, so do not show rows with a low score as a match; try
+  your own data to choose the limit. It takes no `orderBy`, `offset` or `after`,
+  and only reads take it, not totals. It returns 20 rows, or up to 100 with
+  `limit`, reads at most 20 columns and the first 2,000 characters of each row,
+  and compares at most 5,000 rows after `where`. More rows fail with
+  `workspace_table_search_too_many_rows` (422): narrow with `where`. There is no
+  index to make. Uru reads the meaning of each text once and keeps it 7 days, so
+  the first search of many rows takes longer; if it ends for time, send it again.
+  Search when the person submits, not on each letter. In one day a viewer can
+  have 15,000 new texts read, all visitors without a sign-in together 30,000, and
+  the other viewers of the Gem together 60,000; past that the read fails with
+  `gem_ai_search_limit` (429). Too many searches at once fail with
+  `gem_ai_search_busy` (503): try again after some seconds. It takes no daily AI
+  reply; it counts on the Gem's monthly AI budget (about $0.02 for 750,000
+  words). Use the search by words for names, numbers and codes.
+  The type of `by` and `scores` come in `@uru-intelligence/app` from 3.5.0.
 - Totals: `uru.tables.aggregate` counts, sums and groups rows in the database,
   so a report does not read every row into Gem code. Row rules decide which
   rows count.
@@ -196,22 +301,135 @@ await uru.tables.write({
   `column`, and formula, lookup and rollup fields count too. `count`,
   `count_distinct`, `sum` and `avg` answer numbers; `min` and `max` answer
   the column's value. At most 5 `groupBy` columns and 10 totals; with no
-  `groupBy` the answer is one group. `orderBy` names a `groupBy` column or a
+  `groupBy` the answer is one group. `orderBy` names a group or a
   total. At most 1000 groups (100 by default); `truncated` is true when more
   matched. A sum of a text column fails with `workspace_table_bad_type` (422),
   and a formula that cannot compute for a counted row fails the call with
   `workspace_table_formula_failed` (422), so a total is never wrong.
+- Reports by time (from 3.5.0): a `groupBy` entry can be a period of a date or a time, and
+  `having` keeps only the groups whose totals fit:
+
+  ```ts
+  const { groups, truncated } = await uru.tables.aggregate({
+    table: 'orders',
+    groupBy: [{ column: 'paid_at', granularity: 'month', timeZone: 'America/New_York' }],
+    aggregates: { orders: { op: 'count' }, revenue: { op: 'sum', column: 'amount' } },
+    having: [{ column: 'revenue', op: 'gte', value: 1000 }],
+  });
+  // groups: [{ paid_at: '2026-11-01', orders: 14, revenue: 1200 }, ...]
+  ```
+
+  - `granularity` is `hour`, `day`, `week`, `month`, `quarter` or `year`. The
+    answer is the first day of the period, or the time when the hour starts.
+    A week starts on Monday, as in PostgreSQL.
+  - Give `timeZone` for a date and time field, as a tz database name with a
+    slash; without it the days are UTC days, and an evening sale falls on the
+    next day. `CET`, `EST` and an offset such as `+05:00` are refused. A date
+    has no time zone.
+  - `as` names the period in the answer, to group one column two ways.
+  - A period with no rows is not in the answer: for a chart, fill it with 0.
+  - `having` takes the entries of `where`, but each names a total or a group,
+    and `like`, `ilike`, `contains` and `overlaps` are refused. Put every
+    condition on the rows in `where`: it is faster and gives other totals.
+  - `sum` and `avg` are computed exactly and answered as a JavaScript number,
+    which holds 15 digits.
+  - The names are those of PostgreSQL (`having`), Cube (`granularity`) and
+    JavaScript (`timeZone`). PostgREST and Supabase have neither without SQL.
+- Several tables in one question: `uru.tables.sql` in server code runs one
+  read-only `SELECT` of PostgreSQL (from 3.5.0, where `workspace_table_sql` is
+  on; else `workspace_table_sql_off`):
+
+  ```ts
+  const { rows, truncated } = await uru.tables.sql({
+    query: `SELECT c.name, sum(o.amount) AS revenue
+              FROM orders o JOIN customers c ON c.id = ANY (o.customer)
+             WHERE o.paid_at >= $1
+             GROUP BY c.name ORDER BY revenue DESC`,
+    params: ['2026-01-01'],
+    limit: 100,
+  });
+  ```
+
+  - First choice: `with` for linked rows, `aggregate` for totals of one table.
+    Use SQL for a join with totals, a window function or a `WITH`.
+  - Name the tables as `uru.json` does. A relation field is a `uuid[]` of the
+    linked rows, so join it with `= ANY (...)`.
+  - Every value goes in `params` as `$1`, `$2`; a list goes with
+    `= ANY ($1)`. Never build the text from what a person typed.
+  - The row rules decide the rows, as in a read. A SQL call of a Gem reads at
+    most 50,000 rows of one table that the viewer may read (500,000 where
+    SQL has its own memory; `workspace_table_sql_too_many_rows` above that),
+    10 tables, and 1000 rows
+    in the answer. `truncated` is true when there are more. An answer has at
+    most 4 MB, a statement with its values at most 500,000 characters, and
+    one statement at most 5 seconds, or 8 where SQL has its own memory
+    (`workspace_table_timeout`). A workspace runs two SQL calls at once (one
+    where SQL has its own memory), and visitors from outside one; others wait
+    up to 3 seconds, then get `workspace_tables_busy`.
+  - It takes no change, no `FOR UPDATE`, no schema name and only plain
+    functions: totals, windows, text, dates, numbers and JSON. `format`,
+    `repeat`, `lpad` and `generate_series` are left out because they can fill
+    the memory of the database: use `||` or `concat`. For the same reason
+    the totals that collect rows into one value (`array_agg`, `string_agg`,
+    `json_agg`, `jsonb_agg`, `json_object_agg`, `jsonb_object_agg`) and
+    `ARRAY (SELECT ...)` are left out: select the rows, or count and total
+    them. `replace`, `regexp_replace`, `overlay`, `array_to_string`,
+    `VARIADIC` and `WITH RECURSIVE` are left out too, because they can make
+    one value very large. One statement has at most 10 SELECTs (with its
+    `WITH` parts and subqueries) and at most 10 `||` operators: use `concat`
+    for more. A text in quotes, a value of `params` and an entry of a list in
+    `params` has at most 2000 characters. These limits make most large values
+    impossible, but not all: one value can still grow to the limit of
+    PostgreSQL (1 GB, 256 MB in JSON) when the statement nests casts to text
+    or repeats a value in many columns, and the call then fails. Anything else gets
+    `workspace_table_sql_not_allowed` (`workspace_table_sql_bad_params` for
+    `params`); an error of PostgreSQL gets `workspace_table_sql_failed` with
+    its sentence.
+  - Uru is moving SQL to a place with its own memory limit, one workspace
+    after the other. There `array_agg`, `string_agg`, `json_agg`,
+    `ARRAY (SELECT ...)`, `generate_series`, `replace`, `format`, `repeat`,
+    `WITH RECURSIVE` and any number of `||` work, and a statement that needs
+    more memory than one call has gets `workspace_table_sql_failed`. Try the
+    statement: `workspace_table_sql_not_allowed` tells that the workspace has
+    not moved yet.
+  - A big number and a `sum` come as a JavaScript number, a time as text. Give
+    two columns with one name different names with `AS`.
+  - A Gem's page has no `sql`: call a route of the server code. The fake Gem of
+    the tests does not run SQL.
 - Linked rows: `with` reads a relation field as the linked rows in place of
-  their ids, one level deep:
-  `uru.tables.read({ table: 'orders', with: { customer: { columns: ['name', 'email'] } } })`.
+  their ids, and `with` inside it follows their own links:
+
+  ```ts
+  const { rows } = await uru.tables.read({
+    table: 'customers',
+    columns: ['name'],
+    with: {
+      orders: {
+        columns: ['title', 'total'],
+        where: [{ column: 'status', op: 'eq', value: 'open' }],
+        orderBy: [{ column: 'created_at', direction: 'desc' }],
+        limit: 5,
+        with: { product: { columns: ['name'] } },
+      },
+    },
+  });
+  ```
+
   Each linked row has its `id` and the named columns (every field when
-  `columns` is left out). Row rules apply to the linked rows, so the Gem needs
-  a rule on both tables. A relation or lookup of a linked row reads as empty.
-  At most 3 relation fields, and 1000 linked rows for each in one read
+  `columns` is left out). `where`, `orderBy` and `limit` are for the linked
+  rows of each row; a customer with no open order stays, with an empty list.
+  To leave such rows out, filter the read itself. The names are those of
+  Drizzle's `with`. A link is followed only from the table that has the relation
+  field: for the other way, read that table with `contains` on the field.
+  Row rules apply to every linked row, so the Gem needs a rule on each table;
+  a link to a table with no rule reads as empty. At most 3 relation fields of
+  one table, 4 levels deep and 10 in all (`workspace_table_bad_with`), 1000
+  linked rows for each field, and 50,000 linked rows in one answer
   (`workspace_table_too_many_linked_rows`: read a smaller page). A key that is
   not a relation field fails with `workspace_table_not_relation`.
 - To save rows of one or more tables together, call `uru.tables.batch({
-  batchKey, steps })` (needs `"write"`). A step inserts rows, or changes or
+  batchKey, steps })` (needs `"write"`). A step inserts rows, upserts rows
+  (`onConflict`, `ignoreDuplicates`; it answers the saved rows), or changes or
   deletes one row by `id` with the `row_version` you read (`expected`). All
   steps save, or none: when a row changed after you read it, the call fails
   with `workspace_table_row_changed` (409) and names the step, the row and its
@@ -279,6 +497,7 @@ await uru.tables.write({
 - Errors (`code`): `workspace_tables_not_declared`, `workspace_tables_read_only`
   (a write from a `"read"` Version), `workspace_table_not_found`,
   `workspace_table_refused` (a row rule refused), `workspace_table_duplicate`,
+  `workspace_table_bad_conflict` (no unique index over the `onConflict` columns),
   `workspace_tables_busy` (429), `workspace_tables_rate_limited` (429: more
   than 100 table calls in one second for the workspace; wait
   `details.retryAfterSeconds`, or send the changes as one batch),
@@ -306,10 +525,9 @@ departments does this person work with?
   profile, such as a phone number or a job title, is also fine.
 - It never holds a role, an admin mark, or an active mark that decides who
   may come in. Uru takes these only from its own people list. See [one list of roles](viewer.md#one-list-of-roles).
-- The rule that reads it can be in `uru.json` where `gem_declared_people_rules`
-  is on: the list is a table of the same `tables` block with `rules` of its own.
-  Elsewhere the tables stay closed, and a workspace owner or admin sets the rule
-  with `set_named_row_rule` when the table is live.
+- The rule that reads it can be in `uru.json`: the list is a table of the same
+  `tables` block with `rules` of its own. When the table is live, a workspace
+  owner or admin changes the rule with `set_named_row_rule`.
 - Where one email belongs to one client, declare a `unique` index on the email.
   Without it, two rows give one person the rows of both clients.
 - Only staff may change it. Someone who can add a row for themselves can give
@@ -357,7 +575,9 @@ answers `dataset_is_table` cannot: use the `workspace_tables` tools.
   changes with it.
 - `change_field_type` moves a field between `text`, `number`, `select`,
   `status`, `date`, `datetime`, `url`, `email` and `phone`, and converts each
-  value in place. When one row holds a value the new type cannot take, nothing
+  value in place. A blank text becomes no value when the new type is `number`,
+  `date` or `datetime` and the field is not required. When one row holds a
+  value the new type cannot take, nothing
   changes (`workspace_table_values_do_not_convert`).
 - `add_field` with type `formula`, `lookup` or `rollup` adds a computed
   field. It stores nothing: Uru computes it on each read, so it is never out
@@ -450,8 +670,7 @@ answers `dataset_is_table` cannot: use the `workspace_tables` tools.
     (`workspace_table_backfill_running`).
 - `set_row_rule` and `remove_row_rule` set or take away the row rule of one
   Gem on one table.
-- Field rules, where table constraints are on for the workspace (else
-  `workspace_table_constraints_off`, 403, and nothing changes). The database
+- Field rules. The database
   keeps each rule on every write, also from Agents and the table screen:
   - `set_field_on_delete` (table, column, `onDelete`) chooses what deleting a
     linked row does to a relation field. It acts when a row of the linked
@@ -511,7 +730,16 @@ answers `dataset_is_table` cannot: use the `workspace_tables` tools.
   `uru.tables.restore({ table, id, entry })`, which needs `"workspaceTables":
   "write"` in uru.json. Row rules apply to both, and a hidden or deleted row
   has no history there. Gem code sees a row's history only from its newest
-  insert.
+  insert. For the whole table, an Agent lists the saves with `dataset_history`,
+  reads one with `change_id` and undoes it with `dataset_rows` `op: undo`.
+  The Uru API has the same (`GET /api/platform/datasets/{id}/changes`).
+- For a Gem with private data, the owner can also record who saw which rows
+  of a table or Dataset: `workspace_tables` `op: access_record`, read with
+  `workspace_tables_query` `op: access`. It is off until the owner turns it
+  on. The Gem needs no code for it and cannot write to it. A read by server
+  code shows the Gem and the signed-in person whose request it answers. A
+  job shows the Gem alone. Read only the rows that a page shows: each row
+  that the code reads counts as seen.
 - To put every table a Gem uses back to one time, an owner or editor of the
   Gem runs the table restore: [publishing](publishing.md#put-a-gems-tables-back-to-one-time).
   It shows the rows that change and the other Gems first, and gives an
@@ -529,13 +757,11 @@ reload. Uru sends a notice that says the table changed; it never carries a
 value. The page then reads the rows again through the normal read, so row
 rules decide what it sees.
 
-- It needs the release switch `dataset_live_updates`. While it is off, the call fails with 404 `workspace_table_live_off`: load the rows
-  again on a timer or a button. `gem_query op="features"` says if it is on.
 - It works on a published Version. A preview reads draft tables, which send no
   notices, so it fails with `workspace_table_live_preview`.
 - The stream opens only when the same call could read the table: the Version
-  declares `workspaceTables`, and the viewer is a member of the workspace or
-  the call acts as the Gem. When the viewer loses access, the page gets
+  declares `workspaceTables`, and a row rule of the Gem opens rows to the
+  viewer, or to `gem` for a call that acts as the Gem. When the viewer loses access, the page gets
   `access_lost` and drops its rows.
 - Server code (one route per table):
 
@@ -563,8 +789,7 @@ rules decide what it sees.
   `@uru-intelligence/app`.
 - A stream opens only on a table where this Gem has its own row rule
   (`workspace_table_no_row_rule`, 403, otherwise).
-- With the release switch `gem_table_live_rows` on for the workspace, every
-  row rule works, and each viewer hears only of their own rows. Uru checks
+- Every row rule works, and each viewer hears only of their own rows. Uru checks
   each change as the viewer, under the viewer's own row rules: a notice goes
   out only when a changed row is visible to the viewer now, or was visible
   just before the change (so a row that leaves the viewer's view tells them
@@ -580,14 +805,10 @@ rules decide what it sees.
   the rhythm of the frames does not follow changes to rows the viewer cannot
   see. A stream always starts at the live end and sends no `id:`; after a
   reconnect the page reads the rows again.
-- With `gem_table_live_rows` off, a rule that shows each viewer only some
-  rows (own rows, or a field that matches the viewer) gets
-  `workspace_table_live_rows_limited` (403): a notice would tell the viewer
-  when rows they cannot see change. Read such a table again on a timer
-  instead.
 - A stream ends after 5 minutes and the browser reconnects by itself. A
   member holds at most 40 live streams. Streams that run as the Gem share 200
-  for the Gem. A refused stream (busy, moving, too many streams) ends with
+  for the Gem, and the streams of all viewers from outside the workspace share
+  another 200. A refused stream (busy, moving, too many streams) ends with
   `unavailable` and does not try again: show a retry that calls `reload`.
 
 ## Tables from the Gem's page
@@ -612,14 +833,16 @@ const { rows } = await window.uru.tables.read({
   Never filter rows for privacy in page code.
 - A table with no rule that opens it to the viewer's kind gives no rows or
   403 `workspace_table_refused`, and a write gives that 403.
-- In the Library, a page call never runs as a `member`, also for the owner. It
-  runs as `link_visitor`, or as `app_user` when the person signed in to the
-  Gem. A page check of a Gem with no server code runs as `app_user`. A `member`
-  rule opens the table in neither, so a team's Gem with only page calls looks
-  broken in Uru. For an app of the team, call `uru.tables` in Gem server code, where a
-  member is `member` in the preview too. Or give the Gem its own sign-in and
-  name `app_user` in the rules. Never open a table to `link_visitor` to make a
-  preview work: that opens it to everyone with the link.
+- In the Library, a page call of a Gem with no sign-in of its own runs as
+  `member` for a member of the workspace who has the Gem open, as in Gem server
+  code. A person of another workspace is a `share_recipient`. Where the Gem declares roles, the person holds the role of their
+  row in the people list, else the default role, also the owner. A call that an
+  Agent makes runs as `link_visitor`. That row in the list counts for table calls
+  only: `/viewer`, queries and actions of the page use the default role there. In a Gem with its own sign-in, the call runs as `app_user` when the
+  person signed in to the Gem, else as `link_visitor`: name `app_user` in the
+  rules. A page check of a Gem with no server code runs as `app_user`, so a rule
+  for `member` alone shows it no rows. Never open a table to `link_visitor` to
+  make a preview work: that opens it to everyone with the link.
 - `uru.json` must declare `workspaceTables` (`"write"` for `write` and
   `batch`). Preview test data and table aliases work as in server code.
 - A `batch` from the page cannot start a job: it is refused with
@@ -679,21 +902,20 @@ follow();
   Visitors with no sign-in share the 40 streams of their network address, and
   the viewers from outside the workspace share 200 streams for one Gem. Past a
   limit the call fails with 429: wait longer before each new try, as above.
-- The table needs a row rule for this Gem. The page stream needs the release
-  switches `dataset_live_updates` and `gem_table_live_rows`; while one is off, the call fails with 404
-  `workspace_table_live_off`. A preview gets 409 `workspace_table_live_preview`.
+- The table needs a row rule for this Gem. A preview gets 409 `workspace_table_live_preview`.
 
 ## Row rules on the Gem page
 
 A workspace owner or admin sees a Row rules section in the Gem page's Data
-panel. It lists each workspace table with this Gem's rule in plain words:
+panel or Data tab. The panel lists each workspace table, and the tab the ones
+the Gem uses, with this Gem's rule in plain words:
 "Every viewer sees every row", "Each viewer sees rows that name their Uru
 account", or "Each viewer sees rows that hold their sign-in email". Change
 rule runs a dry run first, then saves the rule on the table version it read.
 
 View as in that section shows the rows the Gem shows to one viewer: a member
 of the workspace, a visitor email, or nobody signed in (what the Gem's jobs
-read). Where named rules are on, it also lists them in plain words, and View
+read). It also lists the named rules in plain words, and View
 as takes an outside kind (`app_user`, `share_recipient` or `link_visitor`)
 with a Gem role and, except for a Link visitor, an email. It is read only, shows 20 rows by default and at most 50, and is
 logged. The Agent tool `workspace_tables_query` `op: view_as` gives the same
@@ -757,6 +979,10 @@ code. The block is the end state, not a list of steps:
   rule for (`rule:<table>`: `declared:<code>` for the `rules` of uru.json, `own`, `email:<column>`, `all` or `nobody`). `suggested`
   names the answer that the screen selects first; `own` is the rows that the
   person added, and then the Gem's jobs see and change no rows of the table.
+  When the Gem has a report, an import, a schedule or a table trigger on the
+  table, tell the person about `jobs:own` or `jobs:email:<column>`: people see
+  the same rows, and the Gem's own jobs see and change every row. Server code
+  that sends no viewer with the call does too, so never send those rows to a page.
   `own` and `email:<column>` count for workspace members and for each person who
   signs in to the Gem itself, also from outside the workspace; with an email
   answer such a person only reads. `all` counts for workspace members, the Gem's
@@ -798,7 +1024,7 @@ code. The block is the end state, not a list of steps:
   sign-in. When rows hold both, the publish or the rule change stops with
   `workspace_table_email_twins` and names the rows. Uru never merges them: ask
   the person which row is right.
-- Where table constraints are on for the workspace, a field declares its
+- A field declares its
   rules with `onDelete`, `checks` and `default` (see
   [Change a table](#change-a-table)):
 
@@ -820,8 +1046,7 @@ code. The block is the end state, not a list of steps:
   tool.
 - Keys are lower-case names of letters, digits and `_`. At most 20 tables,
   and each table has at most the field limit of a workspace table.
-- `rules` says who may see and change which rows, where
-  `gem_preview_row_rules` is on (`gem_query op="features"`). Each rule has the
+- `rules` says who may see and change which rows. Each rule has the
   form of a named row rule (see [Workspace tables](#workspace-tables)):
 
   ```json
@@ -842,8 +1067,10 @@ code. The block is the end state, not a list of steps:
   the rows with their email when it has one email field, else the rows that
   they added, and people from outside the workspace get
   `workspace_table_refused`. A person signed in to the Gem is `app_user`. A
-  member who opens it in Uru is `member` for table calls in Gem server code,
-  and never for `window.uru.tables` calls of the page (see
+  person invited by name, also a teammate, who opens the published Gem from
+  that invitation is `share_recipient`. A
+  member who opens it in Uru is `member`, except on the page of a Gem with its
+  own sign-in (see
   [Tables from the Gem's page](#tables-from-the-gems-page)). Save
   refuses a rule that names a field or a role that the Version does not
   declare. Write each rule that the app needs, and never make a rule weaker, merge roles or
@@ -854,8 +1081,7 @@ code. The block is the end state, not a list of steps:
   remove the old name with `remove_named_row_rule`. The Gem page shows and
   removes every rule, but writes only rules for one kind of viewer and at
   most one role.
-- A rule in `rules` may read a [people list](#workspace-tables) where
-  `gem_declared_people_rules` is on (`gem_query op="features"`). Declare the
+- A rule in `rules` may read a [people list](#workspace-tables). Declare the
   list in the same `tables` block, with `rules` of its own. A rule that lets
   people change the list must name `roles`, and never the default role. Give the
   list a unique index on its email and client together, or on the email alone
@@ -876,17 +1102,16 @@ code. The block is the end state, not a list of steps:
   ```
 
   The first Publish asks one question for the list and all the tables that read
-  it (`rule:<list>`, answer `people:<code>` or `nobody`). Where the switch is
-  off, these tables stay closed in a preview and after a Publish, and the answer
-  says so: set the rules with `set_named_row_rule`. A later Version does not
-  change rules that are set.
+  it (`rule:<list>`, answer `people:<code>` or `nobody`). A later Version does
+  not change rules that are set.
 - Declaring a table opens no live rows to the Gem. Its first row rule is set at
   Publish or by a workspace owner or admin (see
   [Workspace tables](#workspace-tables)).
 - A declared table can start a Gem job when a row changes: write
-  `"table": "<key>"` in a data trigger (`jobs.<name>.data`). The Gem needs an
-  `all_rows` rule on the table. See
-  [Data triggers](triggers.md#data-triggers).
+  `"table": "<key>"` in a data trigger (`jobs.<name>.data`). A job has no
+  viewer, so the table needs a rule that lets the Gem read every row: the
+  `all_rows` rule, or a named rule for `gem` that can stand beside the rules
+  for people. See [Data triggers](triggers.md#data-triggers).
 
 
 ## Rename, remove and fill with tableSteps
@@ -987,9 +1212,11 @@ a preview, it makes the preview's own copy of each Dataset the Gem binds
   read or write. A Release always uses the live Dataset.
 - The copy does not show in the Library, search or pickers.
 
-A preview is not a sandbox for the world outside Uru: emails, messages and
-connector calls from a preview still go out for real. Test those with test
-recipients and test accounts.
+A preview sends no emails and no notices, and only reads with connected
+accounts ([binding status](accounts.md#binding-status)). Two things still
+happen for real. A call that server code makes with its own secret: give such
+a secret a test value. A workflow that the Gem's owner starts from a preview:
+it runs the saved workflow with its own accounts.
 
 You do the test data for the person, with the same tables tools. Each call
 needs the person's edit right on the Gem, and each write asks first like any
@@ -1017,25 +1244,76 @@ table write.
 
 ## Row rules on Dataset bindings
 
-- A row rule on a Dataset that a Gem binds makes the server show and change
-  only some rows to each viewer. Two forms: `own_rows` (the field holds the viewer's Uru user id)
-  and `field_matches` (the field equals one viewer attribute: `user_id`,
-  `email` or `gem_role`). The field is one text, title, email, select or
-  status field. Never filter rows for privacy in Gem code: the browser,
-  headers and Gem code cannot change who the viewer is.
-- The server applies the rule on every Gem read and write of that binding:
-  in Uru, on links, in a hosted Gem, in jobs and from Agents. A new row gets
-  the viewer's value in the rule field; a write to a row outside the rule is
-  refused with `row_rule_row_refused`.
-- A call with no verified viewer, such as a job or an anonymous link
-  visitor, is refused with `row_rule_viewer_required`, never shown all rows.
-  An owner or editor holds no Gem role, so a `gem_role` rule refuses them
-  with `row_rule_attribute_missing`; use View as. Dataset SQL on a ruled
-  Dataset is refused with `row_rule_sql_refused`: use `upsertRows` and
+- A Dataset that a Gem binds takes the same named row rules as a workspace
+  table: `name`, `appliesTo`, `roles`, `actions` and `match`, combined with OR
+  (see [Workspace tables](#workspace-tables)). A condition names a field of
+  the Dataset by its id, name or SQL name: a text, title, email, phone, url,
+  select, status or Created by field, and for a fixed value also a
+  checkbox, number (whole numbers) or date field. The viewer's email matches in
+  any case; every other value matches exactly.
+- Created by with `{ "viewer": "user_id" }` opens the rows that a person made.
+  Uru sets it to the verified person who adds the row, and nobody can send or
+  change it. A row that a job or a person with no Uru account adds names the
+  Binder, so for a person who signed in to the app keep their email in a field
+  and compare that. Last edited by cannot
+  be used: the next change would take the row away from its person.
+- A people list opens the rows of a person's clients, teams or projects, as on
+  a workspace table. Keep one row for each person and client in a second
+  Dataset that the Gem binds, and name that Dataset by its id:
+
+```json
+{ "name": "Clients see their rows", "appliesTo": ["app_user", "share_recipient"], "actions": ["read"],
+  "match": { "all": [{ "column": "Client", "in": {
+    "table": "<id of the list Dataset>", "column": "Client",
+    "viewer": { "column": "Email", "is": "email" },
+    "where": [{ "column": "Active", "equals": { "value": true } }] } }] } }
+```
+
+- The list Dataset needs a row rule of its own first, and only the Gem's jobs
+  or a Gem role that a person must be given may change it. Else a person could
+  add themselves, so Uru refuses the save, and a list that is open later opens
+  nothing. People who can edit the list Dataset in the Library, and other Gems
+  that bind it, can change it too. A change of the list counts from the next call. A list
+  can name one person in at most 2,000 rows. A preview reads the live list. A new row must send the
+  field that the list decides.
+- With no rule, a Dataset is open to every caller of the Gem. With one rule
+  or more it is closed except for what the rules open. So set the rules for
+  every group at the same time, and add one for the Gem's own jobs:
+
+```json
+{ "name": "Own rows", "appliesTo": ["member", "app_user"], "actions": ["read", "insert", "update"],
+  "match": { "all": [{ "column": "Owner", "equals": { "viewer": "user_id" } }] } }
+{ "name": "Admins", "appliesTo": ["member", "app_user"], "roles": ["admin"],
+  "actions": ["read", "insert", "update", "delete"], "match": "all_rows" }
+{ "name": "Jobs", "appliesTo": ["gem"], "actions": ["read", "insert", "update"], "match": "all_rows" }
+```
+
+- `gem` is a job of the Gem: a schedule, a data trigger, a job that code
+  starts. A data trigger on the Dataset starts only when a `gem` rule reads
+  every row, and a job that saves its result there needs read, insert and
+  update on every row. An owner who opens the Gem is a `member`, not `gem`.
+- The server applies the rules on every Gem read and write of that binding:
+  in Uru, on links, in a hosted Gem, in jobs and from Agents. Never filter
+  rows for privacy in Gem code: the browser, headers and Gem code cannot
+  change who the viewer is. An update or a delete also needs `read` on the
+  row. A new row that leaves out a field compared to the viewer gets the
+  viewer's value. A field compared to a fixed value must be sent.
+- Refusals: `row_rule_viewer_required` (a job, or a caller nobody knows, for
+  whom no rule opens a row), `row_rule_attribute_missing` (the rule needs a
+  fact that the viewer does not have; an owner or editor holds no Gem role),
+  and `row_rule_row_refused` (no rule opens this row or this action). A
+  person who signed in to the app has no Uru user id: compare their `email`
+  or role.
+- Dataset SQL writes are refused with `row_rule_sql_refused`, unless the rules
+  open every row to the caller for all four actions. Use `upsertRows` and
   `deleteRows`.
-- `gem_row_rules` `op="save"` with `artifact_id`, `dataset_id`, `kind`,
-  `field` and, for `field_matches`, `viewer_attribute` (CLI: `uru gems
-  row-rules set <dataset-id> --kind --field --viewer-attribute`) sets the rule; `op="remove"` takes it off; `op="list"`
-  shows the rules. `op="view_as"` with `as_user_id` or `as_role` shows the
-  rows that person or role sees, read only, and is logged. Set, remove and
-  view as need an editor of the Gem.
+- `gem_row_rules` `op="save"` with `artifact_id`, `dataset_id` and `rule` adds
+  a rule or replaces the one with the same name (CLI: `uru gems row-rules set
+  <dataset-id> --rule '<json>'`). `op="remove"` with `name` takes one away:
+  with the last one gone, the Dataset is open again. `op="list"` shows the
+  rules. `op="view_as"` with `as_user_id`, `as_role` or `as_kind` (`gem` or
+  `link_visitor`) shows the rows that this caller sees, read only, and is
+  logged. Save, remove and view as need an editor of the Gem.
+- A rule from before named rules shows as `Row rule` and keeps its meaning:
+  it opens a person's own rows for all four actions, and nothing to jobs. Add
+  a second rule for the jobs; you need not change the first.

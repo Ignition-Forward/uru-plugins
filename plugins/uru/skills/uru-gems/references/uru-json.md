@@ -87,7 +87,7 @@ The remaining accepted root fields are operational/display inputs:
 - `name` (string, max 256) and `description` (string, max 10,000) are display
   metadata.
 - `framework` is one of the closed build lanes `single_file_html`,
-  `static_site`, `react`, `tanstack_start`, `vite_react`, `svg`, `mermaid`,
+  `static_site`, `react`, `tanstack_start`, `vite_react`, `nextjs`, `svg`, `mermaid`,
   `document`, `markdown`, `code`, `text`, or `server_function`.
   `servingMode` is one of `static_prerender` or `top_level_app`.
   The retired `embedded_iframe` value is refused in source `uru.json`.
@@ -168,6 +168,11 @@ The remaining accepted root fields are operational/display inputs:
     https, to a public address; a redirect to another host is checked again.
     Browser code never goes through them, so do not call these hosts from
     the browser and do not put their keys in browser code.
+  - **About 6,000 calls a minute for one Gem** (Worker path), for all its
+    visitors together. A call to another Gem and a followed redirect count too.
+    Above that, `fetch` answers 429 `egress_rate_limited` with
+    `retry-after: 60`. Spread a large import over several minutes, and make few
+    calls for each visit of an open page.
   - **Keys stay on the server.** Put an API key in `bindings.secrets` and
     read it with `secrets.get(name)` in server code. Send it only in a
     request header or body to the declared host. Never return it in a
@@ -176,18 +181,23 @@ The remaining accepted root fields are operational/display inputs:
   - **Each call is logged** with the host, method, status and sizes. For a Gem
     with its own server, the log has the host and the connection result, not
     the method or status. The path, query, headers and bodies are never logged.
+  - **A refused call says why.** When server code calls a host that is not on
+    the list, the Gem's logs (`gems.logs`) name the host and this key. On the
+    Worker path `fetch` answers 403 `egress_host_not_declared` with the same
+    text. For a Gem with its own server and for jobs, `fetch` throws
+    `fetch failed: Uru refused the call to <host> …`. Add the host, then
+    publish a new Version.
   - **Not inside a table batch.** `tables.batch` takes a list of steps and
     runs them in one transaction on the platform; no Gem code runs inside it.
     Call the outside host before the batch or after it, never with a step
     that waits for it. A rollback does not undo an outside call.
-  - **Admins see the list.** While the workspace rule "Approve before a Gem
-    calls a new outside host" is on (it is on by default), a preview or a
-    Release of a Gem that declares a host that no earlier Release of the Gem
-    declared waits for a workspace Owner or Admin. The refusal answers
-    `gem_admin_approval_required` with `needs[].kind = "outbound_host"`; ask
-    with `gems.approval_ask` (`kind: "outbound_host"`, `subject`: the host),
-    then deploy again after the approval. An Owner or Admin who deploys does
-    not wait. A revoked approval takes effect at the next deploy.
+  - **No approval is needed.** Whoever may publish the Gem may name a host,
+    and it works at the next deploy. The exception is a host that a
+    workspace Owner or Admin refused for this Gem before: the deploy then
+    answers `gem_admin_approval_required` with
+    `needs[].kind = "outbound_host"`. Take the host out, or ask with
+    `gems.approval_ask` (`kind: "outbound_host"`, `subject`: the host) and
+    deploy again after the approval. Do not work around the refusal.
 
 - `bindings` is an object whose only accepted keys are `datasets`, `files`,
   `edit_files`, `tools`, `ai_models`, `personas`, `workflows`, `secrets`,
@@ -212,11 +222,17 @@ The remaining accepted root fields are operational/display inputs:
   keeps using the id it was granted and always reads the current version.
   `bindings.secrets` is an object keyed by secret name, like
   `bindings.settings`: `{ "MAIL_API_TOKEN": { "description": "Sends the
-  newsletter" } }`. Each value is a strict object with only an optional
-  `description` (up to 280 characters); a name is an uppercase
-  environment-style identifier (`[A-Z][A-Z0-9_]*`). The old list form
-  `[{ "name", "scope": "server" }]` gets the info finding GS-I7, and a build
-  refuses it where Uru has turned that refusal on, so write the object form.
+  newsletter" } }`. Each value is a strict object with an optional
+  `description` (up to 280 characters) and an optional `optional`; a name is
+  an uppercase environment-style identifier (`[A-Z][A-Z0-9_]*`). A Release
+  waits until each secret has a live value. Set `"optional": true` for a
+  secret that the Gem can run without: then it does not wait. Ask
+  `await uru.secrets.has("NAME")` before `get`, and show the person what is
+  not set up yet and where to add it. A value saved later reaches the server
+  of the Gem when you publish a new Version or redeploy the live one, and a
+  live preview when it restarts. Older Gems
+  may keep the old list form `[{ "name", "scope": "server" }]`: Uru reads it
+  the same way. Write the object form in new Gems.
   Secret values are never authored. Uru puts each secret
   in the environment of the Gem's server runtime before it starts, so a name
   that Uru or the runtime startup reads is refused. One secret value is at
@@ -468,7 +484,9 @@ The remaining accepted root fields are operational/display inputs:
   It works only on the Gem's own address, not in the chat preview, the
   Library, a Share page or a Mac app window, so show a link or a file upload
   there. A Gem that runs only through the Uru page cannot use it. Name a
-  device only when the Gem needs it. Uru is turning this on by workspace.
+  device only when the Gem needs it. The check before Publish warns (GS-W18)
+  when page code asks for a device that `devices` does not name. Uru is turning
+  this on by workspace.
 - `workspaceTables` is optional: `"read"` or `"write"`. It lets this Version
   read, or read and change, the workspace's tables from server code with
   `uru.tables` (`@uru-intelligence/app` 2.6.0 or later). See
@@ -604,6 +622,7 @@ mode you asked for.
 | `single_file_html`, `static_site`, `react`, `vite_react` | `static_prerender` |
 | `svg`, `mermaid`, `document`, `markdown`, `code`, `text` | `static_prerender` |
 | `tanstack_start` | `top_level_app` |
+| `nextjs` | `top_level_app` |
 | `server_function` | `top_level_app` |
 
 `react` compiles a client bundle at build time and never emits a server bundle
@@ -613,8 +632,10 @@ React page served at the top level use `static_prerender`; for a real top-level
 application use `tanstack_start` or `server_function`.
 
 `tanstack_start` additionally requires `@tanstack/react-start` in the root
-`package.json` `dependencies` or `devDependencies`. `tanstack_start` and
-`server_function` both require a root `package.json` with a `scripts.build`.
+`package.json` `dependencies` or `devDependencies`, and `nextjs` requires
+`next`. `tanstack_start`, `nextjs` and `server_function` all require a root
+`package.json` with a `scripts.build`. For `nextjs`, see
+[Next.js apps](authoring.md#nextjs-apps).
 
 ## Frameworks that carry no runtime
 
@@ -661,6 +682,26 @@ default and refuses a value over the platform cap.
 | `aiRepliesPerViewerPerDay` | 50 | 100,000 | AI replies a UTC day for each viewer (`null`: no limit) |
 | `aiBudgetUsdPerMonth` | 20 for a new Gem | 1,000,000 | The Gem's AI cost in US dollars a UTC month (`null`: no budget) |
 | `storageMb` | 1,024 | 10,240 | Gem files, uploads and storage values together, in MiB. The published Version's value counts. A write past it is refused at once. |
+| `visitorReadsPerMinute` | none | 1,200 | Reads a minute by one visitor: queries, table reads and stored files |
+| `visitorChangesPerMinute` | none | 300 | Changes a minute by one visitor: Dataset, table and stored file writes |
+| `visitorActionsPerMinute` | none | 300 | Actions, job starts, server functions, endpoints, workflow starts and direct tool calls a minute by one visitor, together |
+
+The three `visitor` limits count the calls that the page makes to Uru when a
+person opens the Gem at its address or through a Link. Each signed-in or named
+person has their own count. People with no proved identity on one network share
+one count, so an office on an open Link needs a higher number. Uru's own limits
+for each kind of call stay in force, so a visitor limit can only make them
+stricter. A refused call answers 429 `rate_limited`, with the limit, its name
+and the seconds to wait. Set `visitorActionsPerMinute` when an action costs
+money. For a PIN or password it only slows a person who guesses, so also count
+wrong tries in your code. Uploads, AI calls, live updates, and the status and
+cancel calls of jobs and workflows are not counted here. A Gem's own server
+routes are the Gem's code: count their calls there. Gem health shows a notice when visitors reach a limit
+in 3 or more different minutes of a day ([operate](operate.md)).
+
+A scheduled job over `runsPerHour` waits and starts when there is room. The
+Gem's Activity shows it as waiting. One more run of the same schedule waits
+behind it; others in that time do not run.
 
 ## Hard-cut rules
 

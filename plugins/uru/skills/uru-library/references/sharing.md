@@ -94,8 +94,9 @@ The `uru-gems` skill's Shares reference has the fields of each op.
 | `link_open` | `shares.link_open` | Open a share link by its address or key under the link's own gate: its state, item kind and name, your role, the sharer's first name, and its content when it needs no code or passcode. A folder link lists its entries as they are now; item_id opens one entry that is not a folder or a Gem. A skill link lists its files; file reads one (text opens, other files give name and size only). A link that needs a code or passcode answers its gate only: open that one in a browser. | `link` |
 | `share_team_choices` | `shares.team_choices` | List the teams of a Gem's workspace you can share it with, with how many people each has. | item |
 | `gem_parts` | `shares.gem_parts` | List the parts of a Gem that people you made its Editors cannot open: its Datasets and the files and Datasets in its folder, each with its owner and whether you may share it, and the accounts the Gem runs. Changes nothing. | item, `emails` |
-| `gem_list` | `shares.gem_list` | Read a Gem's one share list: each row (a person, a contact, a workspace or the Organization) with its role, Version, end date and pause, the Gem's General access with its settings for everyone (`read_receipts`, `allow_questions`, `viewers_can_copy`, `link_preview_enabled`), and the requests that wait. | item |
+| `gem_list` | `shares.gem_list` | Read a Gem's one share list: each row (a person, a contact, a workspace or the Organization) with its role, Version, end date and pause, the Gem's General access with its settings for everyone (`read_receipts`, `allow_questions`, `question_emails`, `viewers_can_copy`, `link_preview_enabled`), and the requests that wait. | item |
 | `gem_list_search` | `shares.gem_list_search` | Find people, contacts, companies, workspaces and the Organization to add to a Gem's share list. Changes nothing. | item, `q` |
+| `gem_questions_sent` | `shares.gem_questions_sent` | Read the questions you sent about a Gem that someone shared with you, with their answers. | `item_id` |
 
 - Only the owner, and an Editor while "Editors can share" is on, read who has
   an item: `item_shares`, `share_get`, `audience_people`, `gem_list` and
@@ -166,6 +167,7 @@ The `uru-gems` skill's Shares reference has the fields of each op.
 | `share_pause` | `shares.pause` | Pause a Gem share's Link: it answers "This link is paused" and serves nothing until it is resumed. Its address, people, gate, Version and app address stay. | `share_id`, `idempotency_key` |
 | `share_resume` | `shares.resume` | Resume a paused Gem share's Link: it serves again as it was. | `share_id`, `idempotency_key` |
 | `share_resend_email` | `shares.email_resend` | Send one named person their share email again. | `share_id`, `recipient_id`, `idempotency_key` |
+| `gem_question_ask` | `shares.gem_question_ask` | Ask the owner or sender of a Gem that someone shared with you. The question and your email address go to them by email. At most 5 an hour. | `item_id`, `question`, `share_address` true |
 | `gem_question_answer` | `shares.gem_question_answer` | Answer a question that a person asked on a Gem you shared. They read it under their question on the Gem and get it by email. One answer for each question. | `question_id`, `answer` |
 | `received_place` | `shares.received_place` | Choose which of your workspace Libraries hold a file or other item someone shared with you, or take it out of all of them. The item itself never moves. | item, `workspace_ids` |
 | `received_remove` | `shares.received_remove` | Remove something shared with you: your access ends and its card leaves your list. Access a workspace gives you stays. | item |
@@ -176,7 +178,7 @@ The `uru-gems` skill's Shares reference has the fields of each op.
 | `gem_list_add` | `shares.gem_list_add` | Add people, contacts, a company's contacts, workspaces or the Organization to a Gem's share list as Editors or Viewers. A workspace or the Organization can only view. | item, `entries`, `role`, `idempotency_key` |
 | `gem_list_change` | `shares.gem_list_change` | Change one row of a Gem's share list: its role, Version, end date, or pause (a Viewer row only). | item, `row_id`, `idempotency_key` |
 | `gem_list_remove` | `shares.gem_list_remove` | Remove one row from a Gem's share list. Their access ends at once. | item, `row_id`, `idempotency_key` |
-| `gem_list_general_access` | `shares.gem_list_general_access` | Set a Gem's General access: `restricted` or `anyone`, an optional passcode, `ask_email`, and the settings for everyone: `read_receipts` (who opened it), `allow_questions`, `viewers_can_copy`, `link_preview_enabled`. | item, `access`, `idempotency_key` |
+| `gem_list_general_access` | `shares.gem_list_general_access` | Set a Gem's General access: `restricted` or `anyone`, an optional passcode, `ask_email`, and the settings for everyone: `read_receipts` (who opened it), `allow_questions`, `question_emails` (questions also go to the owner by email), `viewers_can_copy`, `link_preview_enabled`. | item, `access`, `idempotency_key` |
 
 Every share write that takes `idempotency_key` needs it. A write that
 answers `gem_share_route_pending` (503) or `share_replay_in_flight` (409) is
@@ -191,6 +193,7 @@ In an Uru thread these ops ask the person first, with this text:
 | `share_add_people` | Gives more people access to this work and emails new people unless notify is false. A person who has access already gets this share's role and settings, and their other links to it close. |
 | `share_update` | Changes who can open this work, or how. |
 | `share_resend_email` | Emails this person again. |
+| `gem_question_ask` | Emails your question and your address to the person who shared this Gem with you. |
 | `gem_question_answer` | Emails your answer to the person who asked, and shows it under their question on the Gem. It cannot be changed after that. |
 | `share_remove_person` | Closes access one person may still be using. |
 | `share_move_person` | Changes one person's role, which can lower it, and closes their other links to this work. |
@@ -238,10 +241,10 @@ own Library shortcut and your own list of what was shared with you.
   own entry). A consumer mail domain such as `@gmail.com` or `@outlook.com` is
   refused as a domain entry: add each person there by their full address. At
   most 500 entries. An empty list admits anyone who proves an address.
-  Each person outside the workspace who proves an address counts once
-  toward the workspace's free outside visitor limit. While that limit is on
+  Each person outside the workspace who proves an address counts once a
+  month toward the workspace's outside visitor limit. While that limit is on
   and reached, a new person is refused with 403
-  `outside_visitor_limit_reached`; people already counted and the Gem itself
+  `outside_visitor_limit_reached`; people counted before and the Gem itself
   keep working. Read the count with `workspace.outside_visitors`.
 - `reader_session_seconds` (`op=share_update`): how long a reader stays
   signed in after a gate, from 3600 (1 hour) to 2592000 (30 days); a new share

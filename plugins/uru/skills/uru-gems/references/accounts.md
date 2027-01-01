@@ -17,17 +17,25 @@
   provider and operation names match.
 - A Uru tool role runs as its binder, so it skips row rules. A Gem reads and
   changes workspace table rows only with `uru.tables`, and refuses
-  `gem_tool_role_table_rows_refused` through a role. While the Gem has a
-  Dataset row rule, it reads and changes the rows of every Dataset only
-  through its Dataset bindings (`gem_tool_role_dataset_rows_refused` through
-  a role), including a Dataset that has no rule. A Gem never sets, removes or
+  `gem_tool_role_table_rows_refused` through a role. It reads and changes the
+  rows of a Dataset that has a row rule only through its Dataset bindings
+  (`row_rule_tool_refused` or `gem_tool_role_dataset_rows_refused` through a
+  role). For a Dataset with no rule, use a tool that takes one Dataset, such as
+  `dataset_query` or `dataset_rows`, with the Dataset's own id as
+  `dataset_id`. While the Gem has a rule on any Dataset, these are refused:
+  Dataset SQL, `dataset_manage`, the outside source tools, and a call that
+  names the Dataset by a path or a Library item. A Gem never sets, removes or
   views as row rules through a role (`gem_tool_role_row_rule_change_refused`).
 - A Gem has ONE set of tool bindings. Its preview builds and its releases use
   them alike. Bind a role once, and every build and every Release of that Gem
-  resolves it.
+  resolves it. A preview only reads with them until the binder allows more
+  ([binding status](#binding-status)).
 - A Gem secret has a live value (the Released Gem) and an optional test value
   (previews). A preview uses the test value, else the live value, unless the
   secret is Live only: then a preview with no test value fails and names it.
+  A preview starts without a secret that has no value at all: `secrets.has`
+  is `false` and `secrets.get` throws. A Release waits for the value, unless
+  `uru.json` marks the secret `"optional": true`.
   `store_secret` and `delete_secret` take `value_for` (`live`, the default, or
   `test`); `store_secret` takes `live_only`, and `secret_live_only` sets or
   clears the mark. A test value is for a test key: owners and editors can pull
@@ -57,8 +65,10 @@
   asks a bound role for a new operation, the build fails with
   `Ask <binder> to add <action>`, unless the binder saved that code. Only the
   binder allows it: they send the complete `binding_choices` map with
-  `allow_actions: ["<role>"]`, or click Allow on the Gem's Connections tab. A
-  plain map save widens no role. All bindings in one view: `gem_query op="bindings"`.
+  `allow_actions: ["<role>"]`, or click Allow on the Gem's Connections tab
+  (Settings > Connections and keys for a person who turned on New Gem page in
+  Settings > You > Early features; their code and GitHub are in Settings > For
+  developers). A plain map save widens no role. All bindings in one view: `gem_query op="bindings"`.
   Status and the reads-only preset: [binding status](#binding-status).
   Jobs that outlast a Binder who leaves: [Gem jobs on a workspace account](jobs.md#gem-jobs-on-a-workspace-account).
   Rows each viewer sees: [row rules on Dataset bindings](tables.md#row-rules-on-dataset-bindings).
@@ -93,7 +103,9 @@
   is no bypass. If the text is not a secret, change it so that it does not
   look like one.
 - Declare a custom secret only for a server secret no resource connection or
-  [outside database](authoring.md#outside-postgres-database) gives.
+  [outside database](authoring.md#outside-postgres-database) gives. The address
+  of [the app's own database](authoring.md#the-apps-own-postgres-or-mysql-database)
+  is such a secret.
 
 Before a build, bind each tool role. An unbound role fails the build with
 `capability_binding_missing`: ask the person which account to use and send
@@ -210,8 +222,7 @@ saved role and exact account unless the user requests a change.
   `in_trash` or `deleted`), whose access it uses and its `status`. A state
   other than `ready` means the Gem cannot use that binding now (the binder
   left, the account is disconnected or removed, the binder's account was
-  deleted, it was taken out). A viewer slot shows `viewer_accounts_off`
-  ("Off") while viewer accounts are off. Tell the person the `message`. Do
+  deleted, it was taken out). Tell the person the `message`. Do
   not judge binder health from `op="inspect"`. An editor reads a bound
   Dataset's name here even without Library access to it; do not open the
   Dataset to learn its name.
@@ -232,3 +243,12 @@ saved role and exact account unless the user requests a change.
   tool as a read. An action with no read classification counts as "may
   change data". The binder or an editor can turn it on; only the binder can
   turn it off (`reads_only: false`).
+- A preview reads with the same accounts as the live Gem, but a call that may
+  change data is held: 403 `preview_change_held`, and nothing changed. That is
+  the expected answer, so do not change the code because of it. To test such
+  a call for real, ask the person who added the account. After their yes,
+  `binding_preset` with `source_ref` and `preview_changes: true` (CLI:
+  `uru gems bindings preset --role <role> --preview-changes`) lets every
+  preview of the Gem change data in that account. Only the binder can turn it
+  on; the binder or an editor can turn it off. A new account starts with it
+  off. A viewer's own account is not held: the viewer allowed it.

@@ -9,10 +9,12 @@
 - [Size rules](#size-rules)
 - [Pictures, fonts, and other files a Gem serves](#pictures-fonts-and-other-files-a-gem-serves)
 - [Full-stack applications](#full-stack-applications)
+- [Next.js apps](#nextjs-apps)
 - [A PIN inside a Gem](#a-pin-inside-a-gem)
 - [Tests and lint](#tests-and-lint)
 - [SDK and named storage](#sdk-and-named-storage)
 - [Reading back a file the user uploaded](#reading-back-a-file-the-user-uploaded)
+- [The app's own Postgres or MySQL database](#the-apps-own-postgres-or-mysql-database)
 - [Outside Postgres database](#outside-postgres-database)
 
 ## Source contract
@@ -242,8 +244,11 @@ before choosing a tool.
 
 ## Size rules
 
-Source has two ceilings. One file may be 5,000,000 bytes. A whole Gem may be
-25,000,000 bytes across 400 files.
+One file may be 25,000,000 bytes, and a TSX, JSX or JS file that Uru compiles
+itself 5,000,000 bytes. A whole Gem may be 50,000,000 bytes across 2,000 files.
+One save may carry 400 files and about 15 MB, so a larger file comes only with an
+import from GitHub. The built app may be 50 MiB across 2,000 files,
+and its server code 10 MiB.
 
 Where a picture goes depends on the framework:
 
@@ -312,11 +317,13 @@ Choose the smallest runtime that meets the need:
 - Use a single-file or static framework for simple views.
 - Use React or Vite React for client applications.
 - Use TanStack Start for a full hosted application.
+- Use `nextjs` for an app that already is a Next.js app. See
+  [Next.js apps](#nextjs-apps).
 - Use `server_function` for an API or worker-style server entry.
 - Do not set `servingMode` to `ssr`. That authoring value is rejected. Use
   `top_level_app` for runtime routes or server work.
-- Keep `runtimeIntent` empty. A `tanstack_start` or `server_function` Gem with
-  `servingMode` `top_level_app` already runs its server functions and request
+- Keep `runtimeIntent` empty. A `tanstack_start`, `nextjs` or `server_function`
+  Gem with `servingMode` `top_level_app` already runs its server functions and request
   handlers, on the fast Worker path.
 - Do not set `runtimeIntent.server = "required"` to get server code. It moves
   the Gem to its own server, which starts slower and, where Uru has not turned
@@ -374,6 +381,41 @@ this viewer may know.
 Where the Gem has a dark mode, use the color variables of its stylesheet for
 text, backgrounds and lines. A fixed color, such as `#1f2937` for text, can't
 be read on the other background. Look at each page in light and in dark.
+
+## Next.js apps
+
+A Next.js app runs as a Gem with its code as it is. Use `"framework":
+"nextjs"`, `"servingMode": "top_level_app"`, and the first page as `entry`
+(`app/page.tsx`). An imported repository with no `uru.json` gets one from Uru.
+Build a new Gem with the Gem template, not with Next.js.
+
+- Versions: Next.js 15.5.31 or newer in version 15, and 16.5.2 or newer. The
+  import from GitHub and the build refuse another version and name it.
+- Packages: Bun installs them. With no `bun.lock`, it takes the exact versions
+  from `package-lock.json`, `yarn.lock` or `pnpm-lock.yaml`.
+- Values: declare each server value that the code reads from `process.env` in
+  `bindings.secrets`, and each `NEXT_PUBLIC_` value in `bindings.settings` with
+  its value as `default`. For an imported repository these come from
+  `.env.example`; the import names each one that has no value. Next.js writes `NEXT_PUBLIC_` values into the page code
+  during the build, so a new value needs a new Version. The build runs without
+  secret values: a page that needs one at build time must be dynamic
+  (`export const dynamic = 'force-dynamic'`).
+- Services: list each https host that the server code calls in `outboundHosts`.
+- Databases: `pg`, `postgres` and `mysql2` connect directly. See
+  [the app's own database](#the-apps-own-postgres-or-mysql-database).
+  `mongodb`, `redis` and Prisma do not connect. Use their https driver.
+- Pages with a `revalidate` time come from the build until that time ends, and
+  then render on each request. A page that `revalidatePath` or `revalidateTag`
+  names renders on each request. A Gem keeps no page cache between requests.
+- `next/image` serves the picture at its own size. Make large pictures smaller
+  before you add them.
+- A picture made with `ImageResponse` (`next/og`) does not build. Use a picture
+  file.
+- Cache Components (`cacheComponents: true`, the default of a new Next.js app)
+  work. Each request renders the whole page on the server, so `'use cache'`
+  in a page saves no work between requests. Remove an `adapterPath` of your own
+  from the Next.js settings.
+- `output: 'export'` does not build. Remove it from the Next.js settings.
 
 ## A PIN inside a Gem
 
@@ -498,10 +540,55 @@ itself and checks the caller on every request:
 - A read fails for another Gem's upload, for an upload Uru did not verify, and
   for a file that is gone. Show a plain message and offer the upload again.
 
+## The app's own Postgres or MySQL database
+
+A new Gem keeps its data in Datasets. Use this way only when an app already
+has its own database, or the person asks for one. The server code connects
+with its normal driver, as on Vercel: `pg` 8.16.3, `postgres` 3.4.5 or
+`mysql2` 3.13.0, or later. They also work below Drizzle and below Prisma 8
+(`@prisma/orm-postgres`).
+
+1. Declare the secret in `uru.json`: `"secrets": { "DATABASE_URL": {} }`. 
+   `DATABASE_URL` is the usual name. Any name works, and a Gem can have more
+   than one database.
+2. The person saves the full address as that secret:
+   `postgres://login:password@host/name` or `mysql://login:password@host/name`.
+   Save a test value too, so that a preview does not change the live data.
+3. Read it from `process.env.DATABASE_URL` in server code, make one pool at the
+   top of a module, and publish. Uru makes the connection. After a change of
+   the address or password, publish a new Version, or redeploy the Release with
+   `release_retry`.
+
+Rules:
+
+- The database needs a public host name, not an IP address. It must accept TLS
+  connections from the internet, with a certificate from a public authority.
+  Neon, Supabase and PlanetScale have one. A certificate that the database made
+  itself does not work.
+- Each request gets its own pool with at most 3 connections. Use a pool
+  (`new Pool`, `postgres()`, `createPool`), not one `Client` for the whole app.
+- Connections are shared between requests. Do not use `LISTEN`, session
+  advisory locks, or a `SET` outside a transaction. `options` and
+  `search_path` in the address stop the publish: set the schema for the
+  database login (`ALTER ROLE ... SET search_path`) or write it in the query.
+  One statement can run for 60 seconds.
+- `mysql2`: use `query`. `execute` works too, but Uru refuses one with values
+  and a comment, or with a `?` or a backslash inside quotes. `prepare`, `USE`
+  and more than one statement in a query do not work.
+- A workspace can use 10 database logins in all its Gems.
+- It works in pages, routes and server functions of a Gem on Workers. It does
+  not work in jobs or in a Gem with its own server.
+- Prisma 7 and earlier, MongoDB and Redis drivers do not work. Use Prisma 8 or
+  an https driver.
+- The database host needs no approval, unless a workspace Owner or Admin
+  refused that host for this Gem before.
+- Uru does not make or change the tables. Run the app's migrations from the
+  app's own repository.
+
 ## Outside Postgres database
 
-Never put an outside database password in a Gem secret, and never connect to a
-database from Gem code. The person connects one read-only outside Postgres database (versions 14 to 18)
+Use this way to read some tables or views of a database that belongs to
+another system, without its password in Gem code. The person connects one read-only outside Postgres database (versions 14 to 18)
 to the Gem. Uru keeps the password in its secret store and reads through the
 backend.
 
@@ -514,6 +601,9 @@ uru gems outside-db read <database-id> --gem <gem-id> --object <schema>.<view> \
   [--column a --column b] [--where '[{"column":"a","op":"eq","value":1}]'] \
   [--order-by '[{"column":"a","direction":"desc"}]'] [--limit 100]
 uru gems outside-db objects <database-id> --gem <gem-id> --object <schema>.<view>
+uru gems outside-db rule <database-id> --gem <gem-id> --object <schema>.<view> \
+  --column <column> --viewer email|user_id|gem_role
+uru gems outside-db rule <database-id> --gem <gem-id> --object <schema>.<view> --off
 uru gems outside-db remove <database-id> --gem <gem-id>
 ```
 
@@ -528,6 +618,17 @@ uru gems outside-db remove <database-id> --gem <gem-id>
   `truncated` is true when the answer was cut.
 - Only the Gem's Binder changes the object list. When the Binder leaves the
   workspace, reads stop with `binder_left`.
+- **With no row rule, Gem code can read every row of a listed object.** When
+  viewers may see only their own rows, set a rule on it (`rule` above,
+  `workspace.gem_outside_db_row_rule_set`, or the table's page in the Data tab).
+  Uru's server then adds "the column holds this viewer's sign-in email, Uru user
+  id or Gem role" to each read, whatever the call asks. Only the Binder sets it.
+  A rule holds one table or view: set it on each view with the same rows.
+- With a rule on, a job and a visitor who is not signed in are refused
+  (`row_rule_viewer_required`), and a viewer without the value too
+  (`row_rule_attribute_missing`). For a job that needs every row, connect the
+  database a second time under another name, with no rule, and list that name in
+  no viewer role.
 
 ### Read it from Gem code
 

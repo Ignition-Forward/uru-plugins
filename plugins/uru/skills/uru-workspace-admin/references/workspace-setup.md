@@ -40,8 +40,10 @@ Library items, Gems and workflows to other members. Use `workspace_setup`
   project folder.
 
 These ops change nothing. Only a person at the keyboard creates a workspace,
-sends an invitation or hands work over. A hand-over never moves an account or
-a binding: the new owner of a Gem binds their own. `hand_over_link` gives a
+sends an invitation or hands work over. A hand-over never moves an account:
+the new owner of a Gem binds their own. The Gem keeps its secrets, so tell
+them to replace each one that the person may still know. Whoever takes a
+Dataset lends it to the Gems that used it. `hand_over_link` gives a
 folder's taker what is in it with no taker of its own, and names every item
 that moves. An item not named stays with the person. A client's staff need no seat: share a Gem with them.
 
@@ -51,5 +53,10 @@ Workspace instructions are not a Library item. They are one text per
 workspace, in Settings > Workspace > General. Workspace Owners
 and Workspace Admins write them in Uru; every member can read them. Every chat
 and workflow run of the workspace reads them under `## Workspace
-instructions`. No tool or CLI command can change them: if a person
-asks you to change them, tell them where the setting is.
+instructions`.
+
+To change them for an Owner or Admin on the CLI or in their own AI app, read
+them first with `platform_settings_query` `op=instructions_get` (CLI:
+`uru workspace instructions get`). Keep what is there, and send the whole new
+text with its `version_id` to `op=instructions_set`. In an Uru chat, tell the
+person where the setting is: a chat Agent cannot change them.

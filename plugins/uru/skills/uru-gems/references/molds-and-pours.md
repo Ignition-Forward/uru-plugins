@@ -190,24 +190,16 @@ Uru ships these bases, listed in `builtInMolds`, each with its blanks in
 - `data_app`: a React table and add-row form. Its name, intro and color are
   blanks. Each Gem gets its own new, empty Dataset (Name, Status, Amount, Due,
   Notes), answered as `datasetId`.
-- `full_app`: the signed-in TanStack Start starter with a server part
-  (`templates/tanstack-start-app` with the `signed-in` option): Member, Lead
-  and Admin roles, a settings page for Admins, a people page and an audit
-  record in shared storage. No blanks. Each Gem gets its own new, empty team
-  Dataset (Name, Status, Owner, Notes), already named in `uru.json` and
-  `src/team.server.ts`, answered as `datasetId`. It has its own sign-in page.
-  Save a Version and Publish it, then invite the team and give Admin on the
-  Gem's Users tab. Where `gem_template` is on, `full_app` starts from the
-  [Gem template](../SKILL.md#start-a-full-app-from-the-template) instead: a
-  sign-in, the same three roles, and one list that Members add to, Leads
-  change and Admins remove from, in a workspace table of its own and with no
-  Dataset.
-- `client_portal`, only where `gem_template` is on: the client portal of the
-  Gem template. Each client sees only its own requests and files. Staff and
-  Admin see all, and where `gem_declared_people_rules` is on, an Admin adds
-  clients and their people on a page of the app. It has workspace tables of its own and no
-  Dataset.
-- `take_payments`, only where `gem_template_payments` is on too: the same
+- `full_app`: the team start of the
+  [Gem template](../SKILL.md#start-a-full-app-from-the-template): a sign-in, the
+  roles Member, Lead and Admin, a server part, and one list that Members add to,
+  Leads change and Admins remove from, in a workspace table of its own. No
+  blanks and no Dataset. Save a Version and Publish it, then invite the team and
+  give Admin on the Gem's Users tab.
+- `client_portal`: the client portal of the Gem template. Each client sees only
+  its own requests and files. Staff and Admin see all, and an
+  Admin adds clients and their people on a page of the app. It has workspace tables of its own and no Dataset.
+- `take_payments`, only where `gem_template_payments` is on: the same
   portal with invoices. The team sends an invoice, and the client pays it by
   card on the page of Stripe, into the Stripe account of the business. It
   starts in test mode. Its page Payment setup names the steps that a person

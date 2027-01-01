@@ -14,11 +14,8 @@
   Read [where to keep new rows](#where-to-keep-new-rows) first.
   A browser-only Gem calls `window.uru.tables` from its page, and Uru applies
   the row rules (see [tables from the Gem's page](tables.md#tables-from-the-gems-page)).
-  The `uru.datasets` calls still work in existing Gems. Uru moves them to
-  `uru.tables` with a Uru update Version after their Dataset is copied to a
-  table; a call that Uru cannot move with no change in behavior waits for the
-  owner. The Gem inventory counts both kinds (`dataset_sdk_call` and
-  `dataset_sdk_call_not_mechanical`).
+  The `uru.datasets` calls keep working in existing Gems, also after their
+  Dataset is on a table. Uru changes no code of a Gem.
 - Read `uru-datasets` for Datasets.
 - Declare each Dataset in `uru.json`.
 - Keep Dataset writes disabled unless the Gem must write.
@@ -27,9 +24,12 @@ Dataset V2 is the current Dataset contract. Keep Dataset IDs stable and use
 server-side pages, filters, totals, and aggregates.
 
 To see every Dataset a Gem uses, call `gem_query op="datasets_list"` (CLI
-`uru gems datasets <gem>`; on the Gem page, Data). Each entry in `datasets`
-gives its `state`, its exact `rows`, its `last_change`, `row_rules` and
-`other_gems`. The answer's `row_limit` is the row limit for each entry. Read it before you change a Dataset another Gem uses, and
+`uru gems datasets <gem>`; on the Gem page, Data: a panel, or a tab for a
+person who turned on New Gem page in Settings > You > Early features). Each
+entry in `datasets` gives its `state`, its exact `rows`, its `last_change`, `row_rules` and
+`other_gems`. The answer's `row_limit` is the row limit for each entry. `own_databases`
+names each Postgres or MySQL database that the Gem's own code opens; Uru shows no
+rows of those. Read it before you change a Dataset another Gem uses, and
 before a data restore. A `no_access` Dataset is one the person cannot read:
 ask its owner for access; do not bind another Dataset in its place.
 
@@ -63,19 +63,18 @@ Test one read before you build the rest of the app: add a row that the rule
 opens, and read it as such a viewer. No row, or a 403, means that no row rule
 fits that viewer yet. To see which newer features are on in the workspace, call
 `gem_query op="features"` (CLI `uru gems features`): each entry has `on`, what it
-gives, and what to do while it is off. Where that read is not on yet, it answers
-`gem_features_read_off`: then use only what this guide names without a switch.
+gives, and what to do while it is off.
 
 For a bound Dataset, list it in each role that may read it when the Gem
-declares roles. On the page, a person signed in with the Gem's own sign-in
-sees only the rows that they added, unless `gem_app_user_shared_rows` is on
-and the Gem declares roles. To show them shared rows, read the Dataset in Gem
-server code.
+declares roles. On the page of such a Gem, a person signed in with the Gem's
+own sign-in reads its rows by their role and the row rule. In a Gem without
+roles, they see only the rows that they added. To show them shared rows there,
+read the Dataset in Gem server code.
 
 ### Existing Datasets in a browser-only React Gem
 
 Use this example for a React Gem that already uses a Dataset. For new data,
-use workspace tables when your workspace has browser access to tables.
+use workspace tables.
 A table and a Dataset use different calls.
 
 Add the Dataset ID to `bindings.datasets` in `uru.json`. Pass the same ID to
@@ -217,26 +216,45 @@ link lifetime; the Gem names only a filename, a media type, and a size.
 Uploads and `uru.storage` share one switch. Turning `storage` off with
 `capability_set_enabled` closes both. With `"notices": true`, `uru.notify` tells owners and editors ([notices](operate.md#notices)).
 
-Each file belongs to the signed-in person who uploaded it. `uploads.list({ cursor })` and `uploads.delete(uploadId)` reach only that person's files (and the Library copy). An email visitor has 100 MiB in one Gem; past it, a grant is refused with 413 `visitor_upload_quota_exceeded`, so offer the list.
+Each file belongs to the signed-in person who uploaded it. `uploads.list({ cursor })` and `uploads.delete(uploadId)` reach only that person's files (and the Library copy). A deleted file waits 30 days in the Gem's trash, where an editor can put it back ([operations](executor.md)). An email visitor has 100 MiB in one Gem; past it, a grant is refused with 413 `visitor_upload_quota_exceeded`, so offer the list.
 
-A file can belong to a table row instead, such as a document for a client. Send `row: { table, id }` in the
-body of `POST .../uploads`, and list with `GET .../uploads?table=<table>&row=<id>`.
+A file can belong to a table row instead, such as a document for a client. With SDK 3.4.0 or later, send it with
+`uploads.upload(file, { row: { table, id } })` and list with
+`uploads.list({ row: { table, id }, cursor })`.
 Whoever may read the row opens the file, and whoever may change the row adds or
 deletes it. Uru asks the row rules on every call, so a copied id or a person
 who lost the row gets 404. The person who sent the file has no extra right.
 The files stay closed after the row is deleted, but their bytes still count
 for the sender and for the Gem, so delete the files before the row. A table that
 holds a moved Dataset takes no row files. The caller must be signed in to
-the Gem, and only the Gem's page opens these files: Gem server code, jobs and
-`gems.visitor_files` do not. SDK 3.2.0 has no call for it yet.
+the Gem. `gems.visitor_files` does not show these files.
+Where the release switch `gem_row_files_outputs` is on, a Gem that declares
+`fileOutputs` and no `storage` keeps row files too, and no other upload.
 
-Where the release switch `gem_open_link_uploads` is on, a visitor of an open
+Gem server code and jobs read the files of a row too, with SDK 3.5.0 or later:
+
+```ts
+const { files, nextCursor } = await uru.tables.files({ table: 'documents', id });
+const file = await uru.tables.readFile(files[0].uploadId);
+const bytes = await file.arrayBuffer();
+```
+
+`readFile` gives a standard `Response`: read a large file piece by piece from
+`file.body`, because a Worker has 128 MB of memory. Code that runs for a person
+opens what that person may open. A job has no viewer, so it needs a row rule
+that opens the row to the Gem: `appliesTo` with `gem` and `read`, or `all_rows`.
+Such a file reads only: people add and delete it from the page. A file that a
+person sent without a row answers 404 here.
+
+A visitor of an open
 link who did not sign in can send a file too. Declare
 `"openLinkUploads": { "accept": [".pdf", "image/*"], "maxMb": 10, "maxFiles": 5 }`
 beside `"storage": true`: `accept` has the syntax of the HTML `accept`
 attribute, `maxMb` is 1 to 25, and `maxFiles` (1 to 20) counts for one visitor
 in 24 hours. Such a visitor only sends: a read, list or delete is 403
-`gem_open_upload_send_only`. Save the `uploadId` in a table. The Gem's owner and
+`gem_open_upload_send_only`. Say so on the form before the visitor sends a
+file ("You cannot open the file here after you send it"), and show its name and
+size from the browser as the receipt. Save the `uploadId` in a table. The Gem's owner and
 editors, signed in on a workspace Link, read it with `uploads.read(uploadId)`, and `gems.visitor_files` with no
 `visitor_email` lists these files. They fill at most half of the Gem's storage.
 

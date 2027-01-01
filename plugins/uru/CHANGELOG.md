@@ -2,6 +2,18 @@
 
 All Uru plugin releases use Semantic Versioning.
 
+## 0.6.21 - 2026-12-31
+
+- Explain how a Gem signs people in with a password, lets its own sign-in decide who uses the app, and accepts new accounts.
+- Explain how to connect a Gem to its own Postgres or MySQL database, and how to bring an existing Next.js app into a Gem.
+- Add the table calls upsert, linked rows, reports by period, SQL with joins, and `or`, `and`, `not` and contains filters. Add search by meaning.
+- Explain the named row rules of a Dataset, the history of one row, and the record of who saw which rows.
+- Explain jobs that start on many saved rows, pictures, recordings and speech in a Gem's AI, and the whole cost of a Gem.
+- Explain the trash for the files of a Gem's app, the export of a whole app, bare custom domains, and problems sent to Slack or a webhook.
+- Explain how to work in a folder that another workspace shares, and that its Editors edit the Gems inside.
+- Name the screens of the new Gem page where a guide sends a person to one.
+- Correct the hand-over: a Gem keeps its secrets when it changes owner.
+
 ## 0.6.20 - 2026-12-28
 
 - List the base `take_payments`, a client portal with invoices that clients pay by card on the Stripe page, only where `gem_template_payments` is on. Never ask for the Stripe key in the chat.

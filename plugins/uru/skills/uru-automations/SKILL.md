@@ -61,8 +61,8 @@ Each tool takes an `op`. Some hosts show each op as its own tool, for example
 for the exact fields and limits of each op. Rubrics and grades use the same
 tools: read [rubrics and grades](references/rubrics.md) for them.
 
-The CLI has the same work under `uru automations`. Read
-`uru automations --help` and the help of each command before you use it. Do
+The CLI has the same work under `uru workflows`. Read
+`uru workflows --help` and the help of each command before you use it. Do
 not guess flags.
 
 A workflow step cannot call `automation_author` or `automation_execute`.
@@ -257,7 +257,8 @@ history and its statuses, find why a step failed, and fix it.
 - The workflow runs as one person: its execution owner, else its owner.
   That person's connections and tools do the work.
 - After a Library ownership transfer, the next run runs as the new owner and
-  uses the new owner's connections.
+  uses the new owner's connections. A step on a workspace account keeps it
+  while an Owner or Admin allows the workflow to use it.
 - Read `op: execution_authority_get` when a run fails because the person it
   runs as is not valid any more.
 
@@ -282,5 +283,12 @@ person to do it in Uru, and do not try again.
 - `op: billing_set` changes who pays for the runs: `{"kind": "uru_credits"}`,
   or `{"kind": "subscription", "provider": "chatgpt"}` (or `grok`, `cursor`).
   Only the person the workflow runs as can change it.
+- `automation_query` `op: gems_list` lists the Gems that start a workflow, for
+  its owner and the person it runs as. `automation_author` `op: gem_stop`
+  (`gem_id`) takes the permission of one Gem back. To allow a Gem, that person
+  uses the "From a Gem" trigger in Uru.
+- `automation_execute` `op: run_delete` deletes one run and its history
+  forever. The first call only tells what is lost and gives a
+  `confirmation_token`.
 
 Never put a key, a password or a token in a task, a trigger or a step.

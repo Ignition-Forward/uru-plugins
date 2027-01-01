@@ -46,6 +46,11 @@ person when one still uses an older version.
 `expected_state_version`, and a `reason` to archive. Use them only when the person
 asks. Past grades stay.
 
+`op: rubric_grader_set` changes how a rubric grades one workflow. Name the
+workflow by `item_id` or `path`, send the `rubric_id`, and send only what
+changes: `model_id`, `thinking_level`, `speed` or `pass_mark` (how many checks a
+run must pass). `null` puts back the default.
+
 ## Grade a run
 
 `automation_execute` `op: evaluation_start` with the workflow, the `rubric_id`

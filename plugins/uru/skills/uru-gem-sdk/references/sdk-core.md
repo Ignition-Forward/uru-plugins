@@ -59,16 +59,15 @@ const { rows } = await uru.tables.read({
   `uru.tables.write` and `uru.tables.batch`. For live updates, return
   `(await uru.tables.live({ table, lastEventId }, { signal })).toResponse()`
   from a route, and read it in the page with `useLiveQuery` from
-  `@uru-intelligence/app/react` (switch `dataset_live_updates`; a published
-  Version only). A notice never carries a value: the page reads again. With
-  the switch `gem_table_live_rows`, any row rule works and a `change` names
-  in `rows` only the changed rows the viewer sees. Declare `workspaceTables` in
+  `@uru-intelligence/app/react` (a published
+  Version only). A notice never carries a value: the page reads again. Any
+  row rule works, and a `change` names in `rows` only the changed rows the viewer sees. Declare `workspaceTables` in
   `uru.json`, and ask a workspace owner or admin for a row rule that names
   the Gem. New code uses these calls.
 - Datasets (old path, still served): `uru.datasets.queryRows`, `insertRows`,
   `upsertRows`, `upsertRowViews`, `deleteRows`, `restoreRows` and
-  `sqlWrite`. Uru moves these calls to `uru.tables` with a Uru update
-  Version after the Dataset is on a table. Do not add new ones.
+  `sqlWrite`. These calls keep working, also after the Dataset is on a table.
+  Do not add new ones.
 - Capabilities that `uru.json` declares: `uru.actions.run(name, input)`,
   `uru.jobs.start(name)`, `uru.app.jobStatus(executionId)`, and queries.
 - Workflows are not on this context. `uru.workflows` (the slots of
@@ -175,7 +174,8 @@ Retry only the read. Do not repeat the write.
   call. A role check in browser code only hides screens; Uru checks again on
   every data call.
 - Sign-in: name the providers in `uru.json`
-  (`"auth": { "providers": ["email_code", "google", "uru_account"] }`). In
+  (`"auth": { "providers": ["email_code", "google", "uru_account"] }`; add
+  `password` beside `email_code` for a password form). In
   React, put `<UruProvider client={uru}>` at the root and use `useViewer`,
   `useSession`, `<SignedIn>`, `<SignedOut>`, `<SignIn/>` and `<UserButton/>`
   from `@uru-intelligence/app/react`. Uru does every sign-in step and keeps
@@ -233,6 +233,15 @@ const result = streamText({ model: uru('claude-sonnet-5-5:low'), prompt });
   with the thinking level in the id.
 - Tools, tool choice, structured output and images work. A refused call
   throws `UruAiError` with `status` and `code`; a spent limit answers 429.
+- From 3.5.0: `generateImage({ model: uru.imageModel('gpt-image-2.5-flare'), prompt })`
+  makes a picture, and `transcribe({ model: uru.transcriptionModel('gpt-transcribe'), audio })`
+  or `uru.transcribeFile({ model, file: { uploadId } })` writes down a recording
+  (server functions and jobs only). `generateSpeech({ model: uru.speechModel('gpt-audio-1.5'), text })`
+  reads a text aloud as MP3. `embed` and `embedMany` work with
+  `uru.embeddingModel('text-embedding-3-small')`.
+- From 3.5.0: `...(await chatTools({ uru, env, fns, tools: { bookMeeting: 'Book a meeting.' } }))`
+  in `streamText` lets a chat call the app's own server functions as the visitor.
+  Each function that is not `readsOnly` waits for the visitor's signed Yes.
 
 ## Analytics and Speed Insights
 

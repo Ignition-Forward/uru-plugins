@@ -125,8 +125,7 @@ Publish is the one action that moves the Shares that follow a Gem. Call
 - `email_followers: true` (CLI `--email-followers`) emails the people who
   follow the Gem when their links move, at most once a day per person. It is
   off by default. Set it only when the person asks to email or tell them; do
-  not turn it on yourself. A Roll back, a Git publish and a Uru update never
-  email. To see how many people it can reach, read `gem_query`
+  not turn it on yourself. A Roll back and a Git publish never email. To see how many people it can reach, read `gem_query`
   `op="version_get"` with `publish_review: true` (CLI
   `uru gems versions show <gem> <version> --review`):
   `version.publish_review.follower_email`.
@@ -149,7 +148,15 @@ The result has these fields:
 
 - `ready`, `failure`, `poll`: the same meaning as for `version_save`. When
   `ready` is false, `published` is false and no Share moved.
-  If the answer includes a build poll, read that exact Version with `version_get`.
+- `continues`: true when the Version still builds. Uru publishes it by itself
+  when the build is ready, also when nobody waits, so do not publish it again.
+  Follow it with `gem_query` and `op="version_log"` (`uru gems versions log
+  <gem> <version>`): six steps with their state, times and printed lines. Uru
+  does not publish it when a newer Version is live by then, the check finds a
+  secret, or a person must answer a question about a Dataset. The log then has
+  the state `stopped` and says why.
+- A workspace key gets a build poll without `continues`: read that exact
+  Version with `version_get`.
   Stop on failure or if a newer Version has replaced it.
   When ready, finish Publish with that `version_id`, the same options and the
   original request key. Omit the files, the source fields and `publish_review`.
@@ -177,7 +184,9 @@ The result has these fields:
 
 Publish can return while Shares are still moving. A Release can take
 longer. Check the same Version with `gem_query` and
-`op="version_get"`, or `uru gems versions show <gem> <version>`.
+`op="version_get"`, or `uru gems versions show <gem> <version>`. To see how
+far a Publish is, or why one stopped, read `op="version_log"`. Uru keeps the
+log of each Version for 90 days. Owners and editors can read it.
 Do not publish again to check progress. If `published` becomes false,
 check which Version is current before you do more work.
 
@@ -302,7 +311,7 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`,
 |---|---|---|
 | GS-C1 | Key text in a Gem file (a private key, a cloud access key, a model provider key, a service credential). Known example values and placeholders are skipped. It stops Publish until it is fixed or marked Not a secret | Critical |
 | GS-C2 | A server secret read in a browser file (`secrets.get`, or an env read of a declared or secret-like name). It stops Publish until it is fixed or marked Not a secret | Critical |
-| GS-C3 | An open link (`anyone`) with a page action whose bound tool changes data, or whose tool has no marks that say it only reads. It warns; Publish goes ahead | Critical |
+| GS-C3 | An open link (`anyone`) with a page action whose bound tool changes data, or whose tool has no marks that say it only reads. In a Gem with `roles`, GS-C3, GS-W1, GS-W2 and GS-W3 count only what the default role, or a role that a Share or the sign-in gives new people, may use. It warns; Publish goes ahead | Critical |
 | GS-C4 | `uru.json` sets an internal runtime field. The build also refuses such a field. It warns | Critical |
 | GS-C5 | The check cannot finish: missing bytes, a text file that is not UTF-8 or is over 2 MB, incomplete input, or the 30 second limit. Some problems may not show. It warns; Publish goes ahead | Critical |
 | GS-C7 | People outside the workspace can open a Gem that declares `workspaceTables` (an open link, another workspace or the organization, or a named person who is not a member), and an `all_rows` row rule names the Gem on a table. Server code that calls as the Gem can show those rows to them. It warns, also on the `set_row_rule` change | Critical |
@@ -323,19 +332,20 @@ same keys stay in snake_case (`has_critical`, `rule_id`, `next_step`,
 | GS-W14 | No viewer role can use a linked Dataset directly. Give access only to roles that need it. Keep data for jobs private. This warning does not stop Publish. | Warning |
 | GS-W15 | A package with a known high or critical security fault that the app uses, or a package that is itself harmful. The next step names the version that repairs it. It never stops Publish | Warning |
 | GS-W16 | A Gem with server code asks each person to sign in (`auth.providers`) and names no `auth.signInPath` and no `auth.publicPaths`. Nobody can sign in to it, its owner included. It never stops Publish | Warning |
+| GS-W17 | A Gem with no `roles` that people outside the workspace can open, or that signs people in. Everyone who opens it has full access, so the finding names the shared accounts with their operations, the Datasets without a row rule, and AI that all of them can use from the page. Add `roles` to limit it. It never stops Publish | Warning |
+| GS-W18 | The page code can ask for the microphone or the camera, and `devices` in uru.json does not name it, so Uru can block it. The next step names the line to add. It never stops Publish | Warning |
 | GS-I2 | A Published viewer role that this Version widens (new queries, actions, jobs, Datasets, storage or bound tools) | Info |
 | GS-I3 | A Published viewer role that this Version narrows, and each role of a Gem that had no roles (everyone had full access) | Info |
 | GS-I4 | A Link pinned to an older Version still has a viewer role this Version removes | Info |
 | GS-I5 | The Gem has viewer roles and server code: a call made during a request without the viewer proof is refused unless it comes from `createUruGemContext` | Info |
 | GS-I6 | This Version changes the default viewer role, so people the Share gives no role get the new default | Info |
-| GS-I7 | `bindings.secrets` uses the old list form; builds refuse it once Uru turns the refusal on. Write it as an object keyed by name | Info |
 | GS-I8 | Each server function in `capabilities.server_functions`, with its labels | Info |
 | GS-I9 | A server function in `capabilities.server_functions` that no code file names, so a call of it gets `server_function_not_found` | Info |
 | GS-I10 | A Gem with `roles`: a tool role of `bindings.tools` that no action or job uses (so the page calls it with `uru.tools.execute`) and that a viewer role does not name in `tools`. The next step names the grant to add, `"tools": { "<tool role>": "all" }`. It never stops Publish | Info |
 | GS-I11 | Packages whose known faults are medium or low, or that only the build uses | Info |
 | GS-I12 | Uru could not compare the packages: the public list did not answer, or no build recorded the versions. Save a new Version to record them | Info |
 | GS-I13 | Each device in `devices` that the Gem can ask a visitor for, the microphone or the camera, where Uru has this turned on | Info |
-| GS-I14 | A Gem with server code that is not open to a workspace or to anyone has its own sign-in page (`auth.signInPath`) and names no `auth.signInFiles`, so a signed-out person meets Uru's email page first. Shown where Uru has released a Gem's own sign-in page as the first page. It never stops Publish | Info |
+| GS-I14 | A Gem with server code that is not open to a workspace or to anyone has its own sign-in page (`auth.signInPath`) and names no `auth.signInFiles`, so a signed-out person meets Uru's email page first. It never stops Publish | Info |
 
 GS-W15, GS-I11 and GS-I12 show only while the package check is on for the
 workspace. To repair a package, change its version in `package.json` (or the
@@ -455,13 +465,10 @@ follows Publish. To move one Share only, use `share_update` with
 `version: {"mode": "pinned", "version_id": "<id>", "rollback": true}`, which
 pins it.
 
-A Uru update Version is one that Uru saved and published itself, to rename old
-SDK option names in a Gem nobody edited for 30 days. Its `metadata` has
-`actor: "uru_update"`, `base_version_id` (the Version people saw before) and
-`renames`. Its owner and editors get a Gem notice "Uru updated this Gem" with a
-Roll back button. To roll it back for a person who asks, publish
-`base_version_id` with `version_publish`, as for any Roll back. Uru does not
-update that Gem again until a newer Version is published.
+Uru no longer updates Gems by itself: the old names of older Gems keep working.
+A Version with `actor: "uru_update"` in its `metadata` is from before that. To
+roll it back for a person who asks, publish its `base_version_id` with
+`version_publish`, as for any Roll back.
 
 Restore copies an old Version into Current and saves it as a new Version, so
 do not save it again.
@@ -514,8 +521,8 @@ or before one time. It is never part of Roll back.
    use that Dataset and see the restore too. Each Dataset the restore
    leaves as it is has a `reason` to show the person. `not_restorable`
    means a restore job cannot take that Dataset back to that time: History
-   lacks the exact rows, or the Dataset's columns changed after that time
-   (a restore job keeps today's columns; pick a time after the change).
+   lacks the exact rows. The rows go back and today's columns stay: see
+   "History and restore" in the uru-datasets skill for old values.
    The plan refuses (400 `invalid_request`, and the message names the slug)
    when the Gem names a Dataset by a slug that finds no one Dataset the
    person can open: fix the binding first.

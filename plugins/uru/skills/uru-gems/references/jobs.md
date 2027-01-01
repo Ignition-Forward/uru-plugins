@@ -353,6 +353,29 @@ destination first, or repeat the exact write with its original idempotency key
 when the destination supports one. Start a new job with a new key only after
 you know the earlier write's effect and the retry is safe.
 
+Two more fields of a program job in `uru.json` say how much it gets:
+
+```json
+{
+  "handler": { "module": "src/jobs.ts", "export": "makeReports" },
+  "size": "medium",
+  "concurrency": 3
+}
+```
+
+- `size` is the machine of each run: `"small"` (256 MB of memory, the
+  default), `"medium"` (1 GB) or `"large"` (2 GB and a CPU of its own). Keep
+  small for calls and row writes. Choose medium for large files, PDFs or
+  pictures, and large for long heavy work. A run that uses up its memory
+  fails, and its failure names the next size: set that size, then save and
+  release a new Version. Uru never moves a run to a larger machine by itself.
+- `concurrency` is how many runs of this job may work at the same time, 1 to
+  10 (default 1). The other runs wait in line, the oldest first, for at most
+  7 days. Above 1, make sure that two runs can't write the same row.
+
+`gems.run_get` shows the memory, the seconds and the estimated cost of each
+machine under `trace.attempts`.
+
 Program jobs have a server deadline. `run_get` shows state and attempt times,
 not the deadline. A job can outlive the request that started it. A client
 timeout does not stop the job. Keep its IDs and inspect it with `runs_list` or
@@ -385,16 +408,27 @@ await context.jobs.startLater("send_reminder", {
 - The job starts on the published Release, as the Gem owner, like a
   schedule. A Gem with no published Release fails with
   `job_later_needs_published`.
-- When a Link visitor or app user started the chain that asks for the start
-  (their request, or a job they started), the later job keeps their
-  admission. It starts only while the visitor still has access and their
-  role lists the job, and it changes only the Library files that their role
-  may change. Else the start fails with `role_refused`.
+- In a request of a viewer with one of the Gem's roles, the role must list the
+  job in `jobs`, as for `jobs.start`. The same rule holds for a `job_start`
+  step of a table batch. A key belongs to the whole Gem: put the viewer's id
+  in the key when each person has their own start, and never take the key from
+  the browser.
+- A start asked for from the Gem's page in Uru fails with
+  `not_available_here`, because no Link admits that person. The person opens
+  the Gem at its own address. A job that the page started can ask for one.
+- When a Link visitor, an app user, a person on the Gem's page in Uru or a
+  viewer with an Uru tool started the chain that asks for the start (a
+  visitor's request, or a job they started), the later job keeps that person.
+  It starts only while they still have access, with the same role as before,
+  and that role lists the job. It changes only the Library files that their
+  role may change. Else the start fails with `role_refused`.
 - `context.jobs.listLater()` lists the starts: waiting ones first by time.
   `context.jobs.cancelLater(key)` cancels a waiting start. A start that is
   already starting fails with `job_later_starting`; stop its run with
   `gems.job_cancel`.
-- A Gem holds at most 1,000 waiting starts (`job_later_too_many`).
+- A Gem holds at most 1,000 waiting starts, and one Link visitor at most 50
+  of them (`job_later_too_many`). The Gem's own code counts only toward the
+  1,000. Anonymous visitors of one Link share one cap of 50.
 
 People see the starts under "Waiting to start" on the Gem page, and an editor
 can cancel one there. Agents and the CLI use the same operations:
@@ -445,8 +479,9 @@ await context.jobs.sendEvent("quote.answered", { match: orderId, data: { accepte
   before you ask for the answer, or check the answer in a step after a
   timeout. `sendEvent` answers how many waits it ended (at most 100, oldest
   first). Event data holds at most 8 KB.
-- In a request of a viewer with one of the Gem's roles, `sendEvent` and
-  `startLater` fail with `role_refused`, whatever the role lists. Check in
+- In a request of a viewer with one of the Gem's roles, `sendEvent`,
+  `listLater` and `cancelLater` fail with `role_refused`, whatever the role
+  lists: they reach the starts and waits of every person. Check in
   your code that this viewer may give this answer, then send it as the Gem:
   `createUruGemContext(env).jobs.sendEvent(...)`. A job that the viewer
   started can send, start later and wait. The event does not say who sent
@@ -494,30 +529,22 @@ uru operations run gems.run_recover --data \
 
 ## Gem jobs on a workspace account
 
-- A Binder tool role runs as its Binder, so a Binder who leaves stops it. A
-  workspace Owner or Admin can approve the role for the Gem's jobs instead.
-  Approve is on the
-  Gem's Connections tab ("Run jobs on the workspace account"); approve and
-  review need the admin in signed-in Uru, so a tool call or the CLI gets
-  `needs_person`.
-- After approval the Gem's jobs (its `jobs` capabilities) use only the
-  approval, never the Binder. Its actions, Gem tool offers, public links
-  and opening the Gem in Uru still use the Binder. A company
-  tool runs on the workspace's own connection as the Gem owner. For every
-  other account Uru cannot hold a workspace grant yet, so the jobs run on the
-  approving admin's own account, on a role that admin bound, and the Gem
-  shows "Still running as <person>". Only that person reviews such an
-  approval, and they may stop it whatever their role.
-- The approval keeps the binding, the account, the Binder and the chosen
-  actions it approved. A lapsed 90-day review, a binding that points at
-  another account or was pointed away and back by another person, changed
-  actions (until an admin reviews them) stop the jobs
-  with `connection_required`; they never fall back to the Binder, and the
-  Gem says they are stopped and why. A queued job checks its approval again
-  before it runs. The Gem owner leaving still stops the jobs.
-- `gem_service_bindings` `op="list"` (CLI: `uru workspace
-  gem_service_bindings_list`) shows each approval with `grant`
-  (`workspace` or `named_admin`), whose account runs it, `live`, `stopCode`,
-  the `notice` and `reviewDueAt`. `op="revoke"` with `approval_id` (CLI:
-  `uru workspace gem_service_bindings_revoke`) stops one. `gem_query
-  op="bindings"` shows the approval on its slot under `service`.
+- A tool role runs as the person who bound it, so its jobs stop when that
+  person leaves. An account that the workspace owns, such as a shared
+  mailbox, stays: use one for work that must outlast people.
+- List them with `connections_query` `op="workspace_accounts"`. An Owner or
+  Admin connects one in Uru (Integrations, Connected), or
+  opens the "..." menu of an account they connected and picks "Move to
+  workspace". Both need their sign-in.
+- The Gem may use it only after an Owner or Admin allows it. Ask with
+  `connections` `op="workspace_account_ask"` (`account`, `for="gem"`, `id`,
+  `access`: `read` or `read_write`). An Owner or Admin answers with
+  `op="workspace_account_answer"` or allows it without an ask with
+  `op="workspace_account_allow"`. In an Uru chat each of these runs after the
+  person approves the card. Then choose the account for the role.
+- Every call of the role then runs on that account, never on a person's.
+  The Gem owner leaving still stops the jobs until the Gem has a new owner.
+- While the account needs a new sign-in, a job that calls it keeps its run
+  and saved steps and waits, for up to 7 days. It goes on after an Owner or
+  Admin signs in again. A call that was already sent is not sent again. A job
+  with `"retries": 0` does not wait: it fails with `connection_unavailable`.

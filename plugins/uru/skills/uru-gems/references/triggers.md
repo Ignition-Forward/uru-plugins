@@ -192,6 +192,16 @@ for each changed row that matches, with the row before and after the change.
 }
 ```
 
+- A Publish that adds the trigger turns it on. A trigger that the Gem already
+  has keeps its state, and a new event of a paused job is added paused. A
+  Version without the trigger removes it, a Roll back too: the next Publish
+  that has it turns it on again. The publish answer lists each
+  job in `jobs` with `paused`, and `next` names the jobs that are on and the
+  jobs that are paused. Tell the person. While the Release starts, check with
+  `version_get`. A row saved before the trigger is on starts nothing.
+- To pause it or turn it on, read `gem_query` `op="event_targets_list"` and set
+  each of its rules with `gem_control_plane` `op="event_target_update"`,
+  `target_id` and `state`. A job with two events in `on` has two rules.
 - `dataset` is a lowercase Dataset UUID. It must be in `bindings.datasets`.
 - To watch a workspace table, write `table` in place of `dataset`: the table
   key, which must be in `tables` in uru.json. Name one of them, never both.
@@ -202,6 +212,8 @@ for each changed row that matches, with the row before and after the change.
   take a list. `is_null` takes `true` (the default) or `false`.
 - `fields` is optional and needs `updated` in `on`: at most 32 columns. An
   update starts a run only when one of these columns changed.
+- `batch` is optional and lets one run take many rows. See
+  [Many rows in one run](#many-rows-in-one-run).
 - A created or updated row is checked as it is after the change. A deleted row
   is checked as it was before the change.
 
@@ -231,22 +243,86 @@ when you need all of it. Do not write `trigger` in `input`. When the job has an
 `trigger` that a page, an Agent or Gem code sends when it starts the job, so a
 run that has one was really started by a row change.
 
+### Many rows in one run
+
+Without `batch`, each changed row starts its own run, and each run counts in
+`limits.runsPerHour`. Add `batch` when many rows can change at once, such as an
+import or a bulk edit. This works like a batch in Cloudflare Queues or Inngest.
+
+```json
+"data": {
+  "table": "orders",
+  "on": ["created"],
+  "batch": { "maxRows": 100, "waitSeconds": 10 }
+}
+```
+
+- `maxRows` is 1 to 100. `waitSeconds` is 1 to 60, or 5 when you leave it out.
+- The run starts when `maxRows` rows wait, or `waitSeconds` after the first
+  row. Uru looks at the line every few seconds, so a run can start a little
+  later.
+- One batch is one run in the hourly run limit.
+- The job gets a list, also when only one row changed. `trigger` then has
+  `rows` in place of `old` and `new`:
+
+```json
+{
+  "kind": "data",
+  "event": "created",
+  "event_id": "<event id of the first row>",
+  "occurred_at": "<ISO time>",
+  "table": "orders",
+  "row_ids": ["<row id>", "<row id>"],
+  "rows": [
+    { "event_id": "<event id>", "occurred_at": "<ISO time>", "row_id": "<row id>", "new": { "status": "open" } }
+  ]
+}
+```
+
+- The whole job input stays within 64 KB. Rows that do not fit get the next
+  run. A row with `truncated` has values that Uru left out: read that row.
+- `rows` is sorted by the time of the change. Uru does not promise the order of
+  two runs: when the order matters, compare `occurred_at`.
+- One run holds one kind of change. A trigger with `on: ["created", "updated"]`
+  starts separate runs for new and for changed rows.
+- When the start of a run fails, Uru tries again with the same rows. When your code
+  fails for one row, catch the error and go on, and make the work safe to do
+  twice: use each `event_id` as the key of the work.
+- Only a job with a `handler` takes `batch`.
+
 Rules that keep a trigger safe:
 
-- The run reads the row as the Gem owner. When the owner loses read access to
-  the Dataset, the trigger stops and the run is refused.
-- A data trigger does not run while the Gem has a row rule on its Dataset. A
-  job has no viewer, so the rule admits none of its rows, and Uru refuses the
-  delivery (`row_rule_viewer_required`). Use a button trigger: it carries the
-  viewer, and the row it reads is held to that viewer's rule.
-- A table trigger runs only while the Gem has an `all_rows` rule on that
-  table, because a job has no viewer. With any other rule, or none, Uru
-  refuses the delivery (`row_rule_viewer_required`).
+- The run reads the row as the Gem owner. After a change of owner, and until the
+  next Publish, it reads the row as the person who lends the Dataset to the Gem
+  (the one who bound it). When that person loses
+  read access to the Dataset, the trigger stops and the run is refused.
+- A data trigger on a Dataset with no row rule runs. When the Gem has row
+  rules on that Dataset, it runs only while one of them lets the Gem's own
+  jobs read every row: `appliesTo` has `gem`, `actions` has `read`, `match` is
+  `all_rows`, with no `roles`. Else Uru refuses the delivery
+  (`row_rule_viewer_required`), and no job runs for it later. So add the `gem`
+  rule at the same time as the first rule for people. A button trigger carries
+  the viewer, and the row it reads is held to that viewer's rules.
+- A table trigger runs only while a rule of the Gem lets a job read every row
+  of that table, because a job has no viewer: the `all_rows` rule, or a named
+  rule with `appliesTo` that has `gem`, `actions` that has `read`, `match`
+  `all_rows` and no `roles`. With `appliesTo: ["gem"]` alone, that rule opens
+  no row to people. The Publish answer `jobs:own` or `jobs:email:<column>` sets
+  it next to own rows for people. With no such rule, Uru refuses the delivery (`row_rule_viewer_required`).
 - A table trigger reads the table's row history, so it sees every insert,
   change and delete, including ones from the table screen, an Agent or
-  another Gem. A link change is not in row history and starts no run. A row
-  change starts a run a few seconds after it is saved, never before its
-  transaction ends.
+  another Gem. A row change starts a run a few seconds after it is saved,
+  never before its transaction ends.
+- A changed link is an `updated` change of the row that holds the relation
+  field. All link changes of one save start one run, also when the save changes
+  other columns of the row. The relation field holds the list of linked row ids
+  in `old`, `new`, `fields` and `where`: `contains` finds one id, and `is_null`
+  finds a row with no links. The field is there only when the Gem's jobs may also
+  read every row of the linked table; a trigger whose `where` names another
+  relation field never starts. In a row or a job input over 64 KB the relation fields go first, and
+  `truncated` is true: read the links with `uru.tables.read` then. A new or deleted row with links starts only its
+  `created` or `deleted` run. A deleted linked row changes the rows that link
+  to it. The same links saved again start no run.
 - A table row's values never leave the workspace database until the job
   starts: Uru reads the change from row history then. For an update, the
   columns that did not change show their value at the job's start.
@@ -308,8 +384,8 @@ The job gets its saved `input` plus `input.trigger`:
 
 `person.id` is the id that `viewer.id` has in the Gem: key the person's rows on
 it. `name` is null when no sign-in gave one, and `role` is the key of the
-person's role in `roles`, or null. `signed_in_with` is `email_code`, `google`,
-or `uru_account`. When the job has an `inputSchema`, it must accept
+person's role in `roles`, or null. `signed_in_with` is `email_code`,
+`password`, `google` or `uru_account`. When the job has an `inputSchema`, it must accept
 `trigger`.
 
 What to know before you rely on it:
@@ -331,8 +407,8 @@ What to know before you rely on it:
 - Each join counts in `limits.runsPerHour`.
 - `event_target_run_now` starts the job with no `trigger`, so it does not test
   a join. Sign in to the Gem as a new person to test it.
-- Join triggers are off until the `gem_person_jobs` and `gem_run_guard`
-  switches are on for the workspace. Most workspaces have both in Production:
+- Join triggers are off until the `gem_person_jobs` switch is on for the
+  workspace. Most workspaces have it in Production:
   read `gem_query op="features"`.
 
 ## Button triggers
@@ -398,10 +474,12 @@ Uru checks the start before the job runs:
   hosted request with no valid viewer token fails with `401 viewer_not_proved`.
 - The viewer's role must allow the job (`roles[].jobs`) and must read the
   Dataset (`roles[].datasets`), or the start fails with `403 role_refused`.
-- The Gem owner must still read the Dataset, or the start fails with
-  `403 button_record_refused`.
+- The person who lends the Dataset to the Gem (the one who bound it) must still
+  read it, or the start fails with `403 button_record_refused`.
 - The row must exist and pass the viewer's row rule, or the start fails with
-  `404 button_record_not_found`. Uru reads the row as the Gem owner.
+  `404 button_record_not_found`. Uru reads the row as the person who
+  lends the Dataset. On a Dataset of a connected Postgres, `row_id` is the
+  `id` that the list of rows gives, and the table needs one key column.
 - A start with no `trigger.row_id` on a button with a Dataset fails with
   `400 button_record_required`.
 
@@ -428,11 +506,12 @@ the signature check and the job runs in the background.
 }
 ```
 
-- `signature` is `stripe`, `github` (the `X-Hub-Signature-256` header) or
+- `signature` is `stripe`, `slack`, `github` (the `X-Hub-Signature-256`
+  header, which Meta and WhatsApp also send) or
   `standard_webhooks` (the `webhook-signature` header, which Clerk, Resend,
   Svix and others send). `secret` names the Gem secret that holds the
   sender's key. Do not add it to `bindings.secrets`: only Uru reads it, and a
-  bound secret with no value stops the first Publish. Write both, or neither.
+  bound secret with no value stops the first Publish unless it is optional. Write both, or neither.
 - `"webhook": {}` checks no signature. Then anyone who knows the address can
   start the job, so use it only when the service cannot sign, and never let
   such a job pay, delete or send something on the word of the body alone.
@@ -457,9 +536,7 @@ To turn it on:
    `op="event_target_update"`, `target_id` and `state: "active"`. Read
    `explanation` in the answer: `active` means that the address is open and a
    signing secret is saved. Only a test (step 5) proves that the secret is the
-   right one. `webhook_secret_missing` means that step 3 is not done, and
-   `webhooks_switched_off` means that Uru support must turn webhooks on for the
-   workspace. Then the rule has no `webhookUrl`.
+   right one. `webhook_secret_missing` means that step 3 is not done.
 5. Send a test from the service and read the run with `runs_list`.
    `event_target_run_now` starts the job with no `trigger`, so it does not test
    a delivery.
@@ -479,16 +556,17 @@ The job gets its saved `input` plus `input.trigger`:
 `body` is the parsed JSON for Stripe, for Standard Webhooks and for a JSON
 content type, and the text as sent for any other: read a form with
 `new URLSearchParams(trigger.body)`. `id` is the sender's delivery id. `event`
-is Stripe's `type`, GitHub's `X-GitHub-Event` or the `type` of a Standard
-Webhooks body, and `null` without a signature. `content_type` is `null` when
+is Stripe's `type`, GitHub's `X-GitHub-Event`, the type of the Slack event or
+the `type` of a Standard Webhooks body, and `null` without a signature. `content_type` is `null` when
 the sender names none. For a sender with no signature, make one job for each
 kind of event.
 
 What to know before you rely on it:
 
 - The answer is `202 {"accepted": true}` as soon as the run is saved. The
-  service never gets the job's result, so a service that needs an answer in
-  the same request (a Slack challenge, a Twilio reply) cannot use it.
+  service never gets the job's result. When it needs an answer in the same
+  request, let a function
+  [write the answer](#write-the-answer-to-a-webhook).
 - Stripe and Standard Webhooks senders send a delivery again when they get no
   `2xx` answer. GitHub does not: a person or a script must send it again, so
   add a schedule that reads what was missed. The same `id` starts no second
@@ -506,12 +584,59 @@ What to know before you rely on it:
 - The body and the input together stay within 64 KB. A larger delivery gets
   `413`.
 - Each delivery counts in `limits.runsPerHour` (120 when `uru.json` names
-  none), and an address takes 300 requests a minute. Over a limit the service
-  gets `429`. Set `runsPerHour` for the busiest hour.
+  none). Over that limit the service still gets `202`: Uru keeps the delivery
+  and starts the run when its turn comes, up to 24 hours later. The same
+  delivery sent again waits only once. Gem health shows how many starts wait.
+  Up to 1,000 deliveries wait for one address, and the last one within 12
+  hours. A delivery that does not fit gets `429`, and so does a service that
+  sends more than 300 requests a minute. Set `runsPerHour` for the busiest
+  hour.
 - A wrong signature gets `401`. A paused job, a Gem in the Trash or an unknown
-  address gets `404`. A signing secret with no saved value, or a Stripe or
-  GitHub key shorter than 16 characters, gets `503`.
+  address gets `404`. A signing secret with no saved value, or a Stripe, Slack
+  or GitHub key shorter than 16 characters, gets `503`.
 - A Publish that removes `signature` from an active webhook pauses it. Set it
   to `active` again only when an unsigned sender is what you want.
-- If the rule shows no `webhookUrl` and says `webhooks_switched_off`, webhooks are
-  not on for that workspace, and the address answers `404`.
+
+### Write the answer to a webhook
+
+Slack asks a new address to send back a `challenge`, a Slack command shows the
+text of the answer, and WhatsApp checks an address with a `GET`. Name a
+[server function](authoring.md#sdk-3-core-server-functions-and-the-test-fake)
+of the Gem in `answer`. This works like "Respond to Webhook" in n8n or a
+Vercel route that answers first and works after.
+
+```json
+"webhook": { "signature": "slack", "secret": "SLACK_SIGNING_SECRET", "answer": "slackAnswer" }
+```
+
+```ts
+slackAnswer: defineFn({
+  mcp: false,
+  readsOnly: true,
+  run: async (_uru, input: any, caller) => {
+    if (caller.kind !== "gem") throw fnError("server_function_not_allowed", "Only for the webhook.");
+    const body = input.trigger?.body;
+    if (body?.type === "url_verification") return { body: body.challenge, startJob: false };
+    return { body: "" };
+  },
+}),
+```
+
+- List the function in `capabilities.server_functions`, with no `input` schema
+  or one that accepts `{ method, query, trigger }`. Check `caller.kind`: only
+  a webhook, a job and the Gem's own server code call it as `gem`.
+- The function gives `{ status?, contentType?, body?, startJob? }`. `status` is
+  200 when you leave it out, and may be 200 to 299 or 400 to 599. `contentType`
+  is `text/plain`, `application/json` (the standard for a `body` that is not
+  text) or `text/xml`. An answer holds up to 64 KB.
+- Uru checks the signature first. The job starts a few seconds after the
+  answer. `startJob: false` starts none.
+- Keep the function small: Slack waits 3 seconds, and Uru waits 10. When it
+  fails or gives another shape, the service gets `502` and no job starts.
+- A delivery that the service sends again calls the function again, but the
+  job runs once.
+- A `GET` to the address calls the function with `method: "GET"`, the `query`
+  and `trigger: null`. It never starts the job, and nobody signs it. For
+  WhatsApp, compare `query["hub.verify_token"]` with a secret and give back
+  `query["hub.challenge"]`. Without `answer`, a `GET` gets `404`.
+  A `GET` has no signature, so an address answers at most 30 of them a minute.

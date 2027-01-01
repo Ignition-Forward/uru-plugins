@@ -95,7 +95,10 @@ and `uru <command> --help` shows one. Add `--json` for output a program reads.
   calls the Gem's newest ready preview on Uru, so workspace tables are the
   preview's test tables, and a Dataset bound to the Gem is the preview's own
   copy: up to 1,000 of the newest live rows. A write changes no live row.
-  Emails, messages and connected-app calls still go out for real. Start a
+  Uru sends no emails or notices, and holds a call that would change data in
+  a connected account (`preview_change_held`) until the person who added the
+  account runs `uru gems bindings preset --role <role> --preview-changes`.
+  Start a
   preview first
   (`uru gems versions preview <gem> <version>`) and run `uru env pull` for test
   secret values. Pass your own command after `--`.

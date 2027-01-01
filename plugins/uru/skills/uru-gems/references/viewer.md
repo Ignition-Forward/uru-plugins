@@ -20,7 +20,7 @@ outside service. Three rules:
 - [One list of roles](#one-list-of-roles)
 - [Sign-in](#sign-in)
 - [Not in Uru yet](#not-in-uru-yet)
-- [Start from the signed-in option](#start-from-the-signed-in-option)
+- [Start a team app or a client portal](#start-a-team-app-or-a-client-portal)
 - [Recipe: a private internal app for named people](#recipe-a-private-internal-app-for-named-people)
 
 ## Uru signs people in, not Gem code
@@ -36,8 +36,8 @@ Uru decides who opens the Gem, in one of two ways:
   Gem's people list. See [Sign-in](#sign-in).
 
 Uru checks either one before it serves the Gem. Gem code never builds its own
-sign-in: no login page, password, magic link, user table, session cookie, or
-sign-in library in a Gem.
+sign-in: no password check, magic link, user table, session cookie, or
+sign-in library of its own in a Gem. For passwords, name the provider `password`.
 
 Uru enforces the viewer's app role on every path: the page, Links, the Gem
 address, Gem server code, jobs, Agents and workflows. Gem code can only
@@ -225,12 +225,17 @@ Each viewer role has these keys:
   with the grant to add.
 - `ai`: `true` lets the role make the AI calls of the Gem, from the page and
   from the Gem's server code during that person's request. An omitted key is
-  closed. Each call uses the workspace's AI credits, so give it only to the
-  roles that need it. Uru reads it only while the `gem_role_ai_grants` switch
+  closed. It covers each kind of AI call: answers, pictures, recordings, reading
+  aloud and embeddings. Each person has their own daily AI replies, and the
+  Gem's AI budget covers all roles together. Each call uses the workspace's AI
+  credits, so give it only to the roles that need it. Two uses do not need it:
+  a job runs as the Gem, so a role with that job in `jobs` can start its AI
+  calls, and search by meaning is a table read, so the row rules decide. Uru reads it only while the `gem_role_ai_grants` switch
   is on for the Gem's workspace. It is off in Production today: there, only full access
   makes an AI call. Save refuses it when `bindings.ai_models` lists no model.
-  `viewer.can` has no check for AI: to hide an AI control, compare
-  `viewer.gemRole?.key` with the roles that have it.
+  To hide an AI control, ask `await viewer.can({ kind: 'ai' })`. It reads the
+  role, not the switch. It comes in `@uru-intelligence/app` from 3.5.0; with an
+  older one, compare `viewer.gemRole?.key` with the roles that have it.
 - `assignable`: people who manage people may give this role to others.
 - `managesPeople`: people with this role may set other people's viewer roles.
   A viewer role is never both `assignable` and `managesPeople`, and the
@@ -300,7 +305,7 @@ bound to one. A query `"all"` grant opens no Dataset. A refused call answers
 ```json
 {
   "code": "role_refused",
-  "detail": "Your viewer role on this Gem does not allow this.",
+  "detail": "Your role \"customer\" does not allow the action \"refund_order\". The Gem's builder can add it to the role's \"actions\" in uru.json.",
   "details": { "reason": "role_not_allowed", "role": "customer", "kind": "action", "name": "refund_order" }
 }
 ```
@@ -313,7 +318,8 @@ storage, and only `kind` `ai` for an AI call.
 
 In the browser, ask before you draw a control:
 `await viewer.can({ kind: 'action', name: 'refund_order' })` reads the
-role's lists only; the server check decides. When a call gets
+role's lists only; the server check decides. For a server function ask
+`{ kind: 'server_function', name }` (from 3.5.0). When a call gets
 `role_refused`, the SDK reads the viewer again and calls each
 `viewer.onChange(listener)` listener when the role or its grants changed,
 so the page can redraw for the new role.
@@ -361,7 +367,7 @@ that `uru.people` can do, and write on the page that inviting people, removing
 them and making an admin happen on the Gem's Users tab in Uru. Say this in the
 plan too. The Gem's owner can always change people there, so write no guard
 for the last admin. Inside the app the owner has only the role that this list
-gives them. The template's starts `team` and `portal` normally put their maker on
+gives them. The template's starts `team`, `portal` and `form` normally put their maker on
 the list with the managing role. Check it with `op="people_list"`. When the
 owner is missing, invite them with the role before the first use.
 
@@ -385,16 +391,18 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
 }
 ```
 
-- Use the providers `email_code`, `google` (Sign in with Google) and
+- Use the providers `email_code`, `password`, `google` (Sign in with Google) and
   `uru_account` (Continue with Uru: any Uru
-  account). The list needs at least one and no repeats. The owner can turn a listed provider off. `microsoft` is in the format too, but
+  account). `password` needs `email_code` in the same list, because the emailed
+  code sets the first password and replaces a forgotten one. It needs an SDK
+  version later than 3.4.0. The list needs at least one and no repeats. The owner can turn a listed provider off. `microsoft` is in the format too, but
   Uru has not released it: do not add it or promise it.
 - In a React Gem with a `package.json`, use the ready parts of
   `@uru-intelligence/app/react` (SDK 2.5.0 or later): one
   `<UruProvider client={uru}>` at the root, `<SignedOut><SignIn /></SignedOut>`,
   `<SignedIn>` around the app, and `<UserButton showName />` in the header.
   `useViewer()` gives `{ viewer, isSignedIn, isPending, error, refetch }`.
-  `<SignIn/>` draws the email code form and the Google and
+  `<SignIn/>` draws the email code form, the password form and the Google and
   Continue with Uru buttons the session lists, shows why a provider sign-in failed and removes
   `uru_sign_in_error` from the address. `returnPath` must be a path on the
   Gem's address (`//host` and full URLs are refused). The parts are
@@ -406,7 +414,13 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   `packages/app/docs/auth/` in the SDK repository.
 - Without React, draw the sign-in with the SDK (`@uru-intelligence/app`):
   `uru.auth.sendCode({ email })` answers `{ attempt }`; then
-  `uru.auth.signIn({ email, attempt, code })`. For Google or Uru,
+  `uru.auth.signIn({ email, attempt, code })`. With `newPassword` in that call
+  the person also sets a password, and
+  `uru.auth.signInWithPassword({ email, password })` signs in with it. Send a
+  typed password only to `uru.auth`: never store or log it. Both calls refuse
+  a stolen password with `password_weak`: show the message and offer the
+  emailed code. Uru emails the person after each new password, so do not send
+  that email yourself. For Google or Uru,
   call `uru.auth.signInWith('google')` or `uru.auth.signInWith('uru_account')` from a click: the top window leaves and comes back to the same page (or
   `{ returnPath }`) signed in. A failed return has `uru_sign_in_error=<reason>`
   in the page address; show a message and remove it. With
@@ -421,7 +435,8 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   gives no app role. Test as the owner by adding your own address to the people
   list. Keep state the person needs after sign-in in storage or the URL,
   not only in page memory. `signInWith` comes back to the share page.
-  Errors are `UruAuthError` with `reason` (`code_wrong`, `too_many` with
+  Errors are `UruAuthError` with `reason` (`code_wrong`, `password_wrong`,
+  `password_weak` with the text to show in `message`, `too_many` with
   `retryAfterSeconds`, `sign_in_refused`, `bot_check_failed`, `store_down`,
   `email_invalid`, `sign_in_off`, `provider_unavailable`, `flow_invalid`).
 - A browser-only Gem with no `package.json` calls the same methods on
@@ -447,8 +462,8 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
 - After sign-in, `uru.viewer.get()` answers kind `app_user` with a per-Gem
   user id in this Gem and `person: { email, name }`. Gem code never gets the
   session token.
-- A Gem with server code on Workers (framework `tanstack_start` or
-  `server_function`, serving mode `top_level_app`) can sign visitors in too.
+- A Gem with server code on Workers (framework `tanstack_start`,
+  `nextjs` or `server_function`, serving mode `top_level_app`) can sign visitors in too.
   Every request to it needs a session, except a GET or HEAD of a file Uru
   built and the paths in `auth.publicPaths`: an exact path such as `/sign-in` or a prefix
   such as `/api/public/*`, at most 20, letters, digits and `. _ ~ -` only.
@@ -484,10 +499,26 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   `nativeDependencies` or `backgroundProcess`) can sign visitors in the same
   way. There only a GET or HEAD of a built file under `/assets/` is public.
 - The owner chooses who can join on the Gem's details page in Uru (Sign-in
-  card): invited only (the default) or an email domain. Uru has not released
-  "anyone can join" yet. A consumer mail domain such as `gmail.com` is refused: invite
+  card): invited only (the default), an email domain, the Organization or
+  chosen workspaces. For "only members of this workspace", set `who_can_join`
+  to `this_workspace` with `gem_sign_in` `settings_set`, and write no check in
+  the Gem's code: Uru asks for the membership at each sign-in and each visit,
+  so a person who leaves the workspace loses the app. Outside guests of the
+  workspace do not count, and people whom the owner invited still get in. Uru has not released
+  "anyone can join" yet. The app itself can say who may sign up: add `signUp` to
+  `auth` in uru.json, one of `"invited"`, `"workspace"` (the Gem's own
+  workspace), `"organization"`, `"anyone"` or `{ "domains": ["acme.com"] }`.
+  It is only a wish. After the Publish, a person who can change the Gem's
+  sharing must press Allow, or turn on Accept new accounts, on Users,
+  Sign-in; tell them so. `gem_sign_in`
+  `app_access` returns it as `signUpAsk`. A consumer mail domain such as `gmail.com` is refused: invite
   each person there by their full address. The owner can remove or block a person; that ends every
   session of the person at once.
+- Where the app decides who gets in, General access is Restricted while the
+  published Version has no `auth`, so the Gem never opens to everyone by
+  accident. Tell the owner. A Version with `auth` opens it as before, or the
+  owner chooses Anyone again on Sharing. While General access is Anyone, only
+  the owner can let Sharing decide too (`app_decides_set` false).
 - The declaration belongs to the Version. Add the key, save, and publish a
   new Version before the live Gem asks visitors to sign in.
 - An agent reads and changes these settings for an owner or editor with the
@@ -499,7 +530,10 @@ A Gem can sign outside visitors in itself. Name the providers in `uru.json`:
   editor while Editors can share is on. Another editor gets 403
   `share_forbidden`: tell them to ask the owner.
   `settings_set` changes only the fields you send. Removing or blocking a person ends their sessions at once: ask first.
-  Gem code cannot call this tool.
+  `people_list` with `search`, `state`, `cursor` or `limit` pages through the
+  people. `person_sessions` lists where a person is signed in, `person_sign_out`
+  ends one session or all of them, and `people_import` adds up to 100 people
+  with no email. Gem code cannot call this tool.
 - A workspace Owner or Admin reads or
   removes the workspace's own Google app with `gem_sign_in` `op="google_app"` and
   `op="google_app_remove"`. Its client secret is never a tool input:
@@ -533,26 +567,21 @@ Do not build them yourself, and do not build around them. Tell the person what
 Uru does today: the share list decides who opens the Gem, and the viewer role decides
 what a page shows and which Datasets it reads.
 
-To show each person only some rows of one Dataset, set a
-[row rule on the binding](tables.md#row-rules-on-dataset-bindings). It works
-for members, and for Share recipients who proved their address (use `email`
-for them). A person signed in with the Gem's own sign-in needs an `email` rule.
-Jobs and anonymous visitors are refused. Never filter rows for privacy in Gem code.
+To show each person only some rows of one Dataset, set
+[row rules on the binding](tables.md#row-rules-on-dataset-bindings). They name
+members, Share recipients who proved their address (use `email` for them),
+people signed in with the Gem's own sign-in (use `email` or a role), Link
+visitors and the Gem's own jobs. Whom no rule names sees no row. Never filter rows for privacy in Gem code.
 
-## Start from the signed-in option
+## Start a team app or a client portal
 
-For a team app with named people and roles, make the Gem from the
+For an app with named people and roles, make the Gem from the
 [Gem template](../SKILL.md#start-a-full-app-from-the-template) with the start
-`team`, or `portal` when clients sign in. Where Uru answers `gem_template_off`, start from the signed-in option
-of the hosted starter instead of building sign-in, roles and admin pages:
-copy `templates/tanstack-start-app/`, then copy
-`templates/tanstack-start-app-options/signed-in/` over it. It has the Gem's
-own sign-in and its sign-in page, the viewer, the roles `member`, `lead` and
-`admin`, one role-filtered Dataset, a settings page that answers 403 to every
-role but Admin, a People and roles page, and an audit write. Its `README.md`
-lists the steps. It is an option of the one starter, not a second starter.
+`team`, or `portal` when clients sign in. It has the Gem's own sign-in and
+its roles, and the portal has a page where an admin adds clients and their
+people. Do not build these again.
 Keep its `auth` settings: without them each visitor who passes the Share gets
-the default role, which reads the team Dataset.
+the default role.
 
 ## Recipe: a private internal app for named people
 

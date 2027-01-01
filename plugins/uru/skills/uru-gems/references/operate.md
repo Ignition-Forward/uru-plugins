@@ -30,9 +30,17 @@ order:
 3. The platform: when many Gems fail at once, read the public status page
    ([uptime target](#uptime-target)).
 
-Owners and editors get one Activity notice per Gem that needs a fix, at most
-once an hour. The Gem page shows the same notice with Fix in chat, Fix
-connection and See failed runs.
+Owners and editors hear of each new problem of the live Gem once, in Activity,
+by push and by email ([problem emails](#problem-emails)). A problem that goes on
+tells nobody again, until it fails in a new place or with a new error code, or
+stops for more than a day and starts again. The Gem's Overview shows the same problems as one row of Needs
+you, with Fix in chat, the way to the failed runs or errors, and Dismiss.
+Dismiss (`gem_control_plane op=health_dismiss` with `problem_ids`) hides a
+problem for that one person. It comes back when it fails in a new place or
+with a new error code, when its count doubles, or when it stops for more than a day and
+starts again. A problem that is still true, such as full storage, has
+`dismissible` false and stays until someone fixes it. Broken connections have
+their own rows.
 
 ## Send logs to an outside log service
 
@@ -67,8 +75,9 @@ to check the status page; Uru owns the fix.
 
 A workspace Owner or Admin can make three Gem changes wait for approval:
 opening a Gem to anyone with the link, adding a person outside the
-workspace to the share list, and putting a new connected account into a Gem. A
-write that waits is refused with 403 `gem_admin_approval_required` and
+workspace to the share list, and putting a new connected account into a Gem. An
+outside host needs no approval, unless an Owner or Admin refused that host for
+this Gem before. A write that waits is refused with 403 `gem_admin_approval_required` and
 changes nothing. The answer lists what waits (`needs`) and up to five Owners
 and Admins who may approve (`approvers`). Tell the person what waits and who
 can approve it, then do the same write again after the approval. Do not
@@ -83,7 +92,11 @@ has a `live_data` entry with a note: tell the person which live data you
 changed. A person can lock a Dataset with "Only people can change this";
 then every agent write is refused with 403 `dataset_locked_for_agents` and
 changes nothing. Tell the person what you wanted to change. They make the
-change on the Dataset page, or turn the lock off there.
+change on the Dataset page, or turn the lock off there. The lock works for
+the Dataset of a table that a Gem made too, and it stops `table_restore` of a
+Gem that uses the table. The Gem's own pages, server code and jobs still
+write, and a Publish still makes the table changes of its Version. Do not use
+a Publish to go round the lock: ask the person first.
 
 ## Runtime controls and run ledger
 
@@ -131,7 +144,7 @@ Keep the runtime IDs separate:
 - `requestId` in the answer identifies the agent call. Send it as
   `request_id` to `logs`, or use
   `uru gems logs <gem> --request-id <request-id>`, to find its log lines.
-- When the Gem log feed is on, an editor reads one view with `logs` and
+- An editor reads one view with `logs` and
   `kind`, or `uru gems logs <gem> --kind <kind>`: `lines` (both serving lanes,
   30 days), `errors`, `requests` (the request log: what ran, its status,
   duration and error code, never a body, 90 days) or `builds` (each failed
@@ -153,7 +166,8 @@ Keep the runtime IDs separate:
   next step `fix_trigger`), Links that follow the Gem but did not get its
   published Version after a refused move (kind `links`, next step
   `fix_links`), a newest Version that did not build (kind `build`, next step
-  `fix_source`), and failed job runs (from 1), connection calls
+  `fix_source`), an app that does not answer when Uru opens it from outside as
+  a visitor does (kind `address`, next step `open_requests`), and failed job runs (from 1), connection calls
   (from 1) and visitor requests (from 3) of the last 24 hours, each with a
   reason, an effect, a next step and the last failed run id. Start a fix there, then read
   that run and its logs. Each `nextStep` names the fix:
@@ -164,14 +178,15 @@ Keep the runtime IDs separate:
   | `open_requests` | `logs` with `kind` `requests` and `kind` `errors`. Fix the server code, then publish. |
   | `open_page_errors` | `logs` with `kind` `page_errors` (kind `page_errors`, from 3 errors). Find the place in the source, fix it, then publish. The notice goes away when no visitor gets the Version with the error. |
   | `fix_trigger` | Read the reason ([triggers](triggers.md)). Change the job's trigger, `limits.runsPerHour` or the row rule, or release again as a person who can read the Dataset. For `start_failed`, read the runs and logs, then `job_start` if the work is still needed. |
-  | `fix_connection` | Reconnect the account or choose another one with `upsert_binding` ([accounts](accounts.md)). |
+  | `fix_connection` | Reconnect the account or choose another one with `upsert_binding` ([accounts](accounts.md)). For a Dataset (the notice names it), the person who lent it left or can no longer open it: bind it again as a person who can open it, then publish. Until then, reads of it and starts on one of its rows are refused. |
   | `fix_links` | `release_retry` on the published Release ([publishing](publishing.md#retry-or-redeploy-a-release)). Send it again for each Share in `redeploy.linksNotMoved`. |
   | `fix_source` | For kind `build`, read why with `version_get` (`materialization_error`), and `logs` with `kind` `builds`. Fix the source if it is the cause, then save a new Version (a Git source needs a new commit). For kind `text_removal_rebuild`, `release_retry` on that Version's Release, to build it clean again. |
-  | `fix_storage` | The Gem is over its storage limit (kind `storage`). Delete old visitor files or files the Gem wrote (`gem_query` `output_files`, then `output_file_delete`), or raise the limit (`limits.storageMb` in `uru.json`, then publish); lower the visitor limit with `visitor_file_settings_save`. Writes that add bytes stop at once. |
+  | `review_limits` | Visitors reached a request limit in 3 or more minutes of the day (kind `visitor_limits`); the reason names the call and the limit. Look for a page that calls in a loop first. If real people need more, raise the Gem's own limit ([limits](uru-json.md#limits)). A limit of Uru stays: load the data in fewer calls. |
+  | `allow_account` | A visitor could not use a shared account through a Link (kind `shared_account`); the reason names the tool role and operation. The owner of the account or of the Gem makes a new Link and publishes it instead of the editor's. If that owner made the Link and the tool was turned off, they call `public_tool_delegation_enable` ([accounts](accounts.md)). Ask the person first: anyone with the Link can then use that operation. |
+  | `fix_storage` | The Gem is over its storage limit (kind `storage`). Delete old visitor files or files the Gem wrote (`gem_query` `output_files`, then `output_file_delete`; a deleted file waits 30 days in the Gem's trash and does not count), or raise the limit (`limits.storageMb` in `uru.json`, then publish); lower the visitor limit with `visitor_file_settings_save`. Writes that add bytes stop at once. |
 
-  The owner and editors also get one Activity notice per Gem that needs a fix,
-  at most once an hour; "Get notices from this Gem" turns it off for one
-  person.
+  The owner and editors hear of each new problem once; "Get notices from this
+  Gem" turns it off for one person.
 - `executionId` in a pending job result identifies the runtime execution. Send
   the exact `deployment_id` and `executionId` value as `execution_id` to
   `job_status`. Pass the same `executionId` as `execution_id` to `job_cancel`
@@ -206,7 +221,8 @@ key. For an event rule, `event_target_update` with `target_id` sets its
 runs an active rule now with an idempotency key (`uru gems events
 update|pause|resume|run`). A ready Release shows declared schedules and event
 rules even before a target exists. First select the Release for each job you want to run. The
-selection creates a schedule or event rule paused. Later target changes keep
+selection creates a schedule or event rule paused. A Publish adds a new row
+trigger (`data`) on, and every other new job paused. Later target changes keep
 its active or paused state. A Share Version change does not move job targets.
 
 New schedules run one occurrence at a time. They combine overlapping fires
@@ -372,10 +388,12 @@ await uru.notify({ title: 'Weekly report is ready', key: `report:${weekId}` });
 - Where: an Activity item that opens the Gem. The desktop app and the phone
   read the same item. On the Mac the notification shows only the Gem name and
   the title.
+- A preview checks the notice and sends nothing: the answer has
+  `delivered: 0`. The same holds for visitor notices.
 - Email: a person who turns on "Gem notices" email in Settings, Notifications
   also gets each `uru.notify` notice by email, from Uru's own address. Email is
-  off until the person turns it on. Uru's own notices (health, AI budget) do not
-  go by email. At most 10 emails a day from one Gem to one person. The
+  off until the person turns it on. Uru's own notices, such as the AI budget, do
+  not go by email; only a new problem does. At most 10 emails a day from one Gem to one person. The
   unsubscribe link in the email turns off all Gem notice emails.
 - Web push: a person who turns on push for a browser or for Uru on a phone
   Home Screen (Gem screen, Advanced, Notices, "This browser") also gets the
@@ -398,6 +416,43 @@ await uru.notify({ title: 'Weekly report is ready', key: `report:${weekId}` });
   call. An ended viewer session gets 401; a role key the Version does not list
   gets 403 `role_refused` (`role_not_in_version`). A program job and a call as
   the Gem (`createUruGemContext`) send.
+
+### Problem emails
+
+When this workspace has them, a new problem of the live Gem also goes by email to
+its owner and editors: one email for one problem, at most one an hour for each
+person, with several Gems in one email. An app that stops answering, or answers
+again, does not wait for that hour. Previews send none. An email names the
+Gem and its problems, never an error text or a visitor.
+
+- For every Gem: Settings, Notifications, "Something broke". They are on until
+  the person turns them off there or with the link in an email.
+- For one Gem, for one person: the Gem screen (Advanced, Notices, Email),
+  `uru gems notices email on|off`, or `gem_control_plane op=notices_set
+  email=false`. This also stops the emails of `uru.notify`. Activity still gets
+  each notice.
+
+### Problems in Slack or a webhook
+
+An editor can also send the new problems of a Gem to one Slack channel and to
+one webhook, for the whole team. One problem gives one message, and one more
+when an app that did not answer answers again.
+
+- Read: `gem_query op=problem_channels` (`uru gems problem-channels list`).
+- Slack: `gem_control_plane op=problem_channel_set problem_channel=slack` with
+  `slack_connection_id` (a Slack account of the person's own, from
+  `connections_query op=list`), `slack_channel_id` and `slack_channel_name`.
+  Ask the person which channel. For a private channel, the account must be in it.
+- Webhook: `op=problem_channel_set problem_channel=webhook` with `webhook_url`,
+  a public https address. Each message is signed as the Standard Webhooks
+  specification says. You never see the signing secret. The person makes one
+  they can copy with `uru gems problem-channels webhook --new-secret`, or on the Gem's Advanced page.
+- Check: `op=problem_channel_test` sends one message now and answers `sent` or
+  why not (`no_answer`, `unsafe_url`, `http_<status>`, `slack_<error>`).
+- Only the person whose Slack account it is can turn it on again or test it.
+  Another editor sets an account of their own.
+- Stop: `op=problem_channel_set` with `enabled=false`, or
+  `op=problem_channel_remove`.
 
 ### Notices to visitors
 

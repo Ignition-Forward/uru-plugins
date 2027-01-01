@@ -1,8 +1,11 @@
 # Signed-in option of the TanStack Start starter
 
-Use this option when a Gem is for a team of named people who need different
-access: everyone reads the team records, Leads change them, and Admins change
-the settings and give roles. It is an option of the one starter, not a second
+This is a code example. For a new team app, start from the
+[Gem template](../../../SKILL.md#start-a-full-app-from-the-template) instead.
+
+The example is a Gem for a team of named people who need different access:
+everyone reads the team records, Leads change them, and Admins change the
+settings and give roles. It is an option of the one starter, not a second
 starter.
 
 The app has its own sign-in (`auth` in `uru.json`): an email code or Continue
@@ -70,10 +73,9 @@ need them to keep its data safe. Gem code can narrow a role, never widen it.
    from another folder does not load before the sign-in. If you move the
    sign-in page, change `SIGN_IN_ROUTE` in `vite.config.ts` and `auth` in
    `uru.json`.
-7. To show each person only their own rows, add a row rule to the Dataset
-   binding (`gem_row_rules` `op="save"`, `kind="own_rows"`) with an owner
-   field. It needs the switch `gem_row_rules`: `gem_query op="features"` says
-   if it is on. The roles still decide who may write.
+7. To show each person only their own rows, add a named row rule to the
+   Dataset binding (`gem_row_rules` `op="save"` with `rule`) that compares an
+   owner field to the viewer, and one for `gem` when a job uses the rows. The roles still decide who may write.
 
 The option pins `@uru-intelligence/app` 3.2.0: the server viewer proof and
 `people` need 2.5.0 or later.

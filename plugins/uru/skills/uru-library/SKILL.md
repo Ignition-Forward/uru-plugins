@@ -34,7 +34,9 @@ Use the grouped names below only when your client offers those tools.
 
 - Use `library_query` for `ls`, `stat`, `read`, `search`, and `patch_preview`.
   `search` also returns up to five items shared with you that match, from any
-  workspace.
+  workspace. Narrow a `search` with `modified_since` (an ISO 8601 time with an
+  offset) and `owner_user_ids` (each `userId` from `workspace.members_list`;
+  CLI: `uru library search <query> --modified-since <time> --owner <user-id>`).
 - Use `library_fs` for create, write, patch, copy, move, trash, restore, and
   favorite changes. To read the person's favorites, use `library_query op=ls`
   with `favorites_only=true` (CLI: `uru library favorites`); add
@@ -55,6 +57,12 @@ Use the grouped names below only when your client offers those tools.
   companies.
 - Use `distribution_query` for the results of what you shared by name, and
   `distribution` for follow-ups.
+- Use `shared_libraries_query` for the libraries a company owns, their people
+  and what still runs as a person who left. Use `shared_libraries` to make,
+  rename or delete one, change its people, and limit a folder. Only the
+  signed-in person changes them: a chat Agent gets `needs_person`. A step that
+  ends access, opens it to everyone or makes a Manager answers with a preview
+  first; send its `confirmation_token` only after the person agrees.
 - Use `gem_query` and `gem_control_plane` inside a `.gem` project.
 - Use Dataset tools for Dataset content.
 
@@ -170,6 +178,14 @@ current access with `sharing_query op="item_shares"` before you widen it.
   Bundle share gives a Viewer the items of the live Version: an item added
   later reaches a Viewer after `bundles op="publish"`. A Gem inside opens as a view-only Gem link and runs with what
   the Gem holds, as the person who put each one in.
+- A folder that another workspace shares with the person is at
+  `library/<folder name>`, and by its `item_id`. An Editor reads, changes and
+  moves the files inside it by those paths. A new file needs the folder named
+  on purpose: `write` with `create=true`, the path and `folder_id`; an upload
+  with `filename`, no path, and `parent_folder_id`. A path alone is refused,
+  and the answer gives the id. A new subfolder, a new skill, or a move out of
+  the folder is refused. When the person has a folder with the same name, the
+  path means their own: use the `item_id` for the shared one.
 - An Agent share carries the Agent's links that you may share, never a tool
   or an account. Each person who gets it uses their own apps, under the
   Agent's rules. Read `uru-agents` for its Needs.
@@ -228,6 +244,12 @@ one card per item, from every workspace they are in. Read
 [shared with you](references/shared-with-you.md) to open a share link, add a
 card to a workspace's Library, remove it, or pin it on Home.
 
+For a signed-in person in their own AI app or the CLI, `you` also does this:
+`op=access_ask` asks the owner again after a share ended, `op=open_notice_set`
+turns the notice of an opened Gem on or off, and `op=drive_move_start` copies
+their Google Drive into the Library once, with no sync. A chat agent gets
+`needs_person`: name the screen instead.
+
 ## Contacts and Distribution
 
 Contacts are private to one person and are the same list in every workspace.
@@ -269,6 +291,9 @@ folders of its workspace, in one order, shared as one.
 - A Bundle or an Agent goes out as one plugin file. Read
   `library_query op="export_preview"` first; `op="export_file"` makes the
   file. The file never holds an account, a credential or a Private item.
+- A ready-made Bundle that Uru ships makes a client folder with its own copies:
+  `you` `op="ready_made_use"`. `you_query` `op="ready_made_setups"` lists what
+  is left to set up.
 - Import, Check for updates and Export work only for a person on their own
   sign-in. In an Uru chat they answer `needs_person`: tell the person to use
   the Library or `uru library import`, `uru bundles check-updates`,

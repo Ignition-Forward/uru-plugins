@@ -42,6 +42,17 @@ accounts. Use the `connections` family for the person's own accounts:
   `offered=false` or the action has no name. Remove a denial only when the
   user explicitly requests it. If the full list cannot fit, stop and explain
   the limit. Never send a partial list.
+- `connections_query.workspace_accounts` lists the accounts that the workspace
+  owns, such as a shared mailbox (`view: "account"` with `account` shows who
+  and what may use one, `view: "requests"` the asks that wait). A member asks
+  with `connections.workspace_account_ask` (`account`, `for`: person, gem or
+  workflow, `id`, `access`: read or read_write). An Owner or Admin answers
+  with `connections.workspace_account_answer`, gives a use with
+  `connections.workspace_account_allow`, ends one with
+  `connections.workspace_account_stop` and removes the account for everybody
+  with `connections.workspace_account_remove`. Connecting one, a new sign-in
+  and moving an account to the workspace need the person in Uru, on
+  Integrations, Shared.
 - `connections.gem_tool_offer` (`gem`, `tool`) lets the Gem owner offer one
   task of the Gem as a tool; `offered: false` stops offering it. Without its
   `definition` nothing is offered: the answer waits for `gem_owner` and gives
@@ -56,9 +67,8 @@ accounts. Use the `connections` family for the person's own accounts:
   `mine` (the default: the tools the person uses, each with its `adoption`),
   `available` (the tasks they may ask for), `requests` (asks that wait for
   them as Gem owner, each with its `request`), `shared` (the tools of their
-  Gems and who uses them), `workspace` (every Gem tool here, admins only),
-  `askers` (with `gem`: the people the owner can give a tool to) and `switch`
-  (whether Gem tools are on here).
+  Gems and who uses them), `askers` (with `gem`: the people the owner can
+  give a tool to) and `switch` (whether Gem tools are on here).
 - `connections.gem_tool_remove` ends a use or an ask: `adoption` alone, or,
   for the Gem owner, `gem` and `person` to end every use of that person.
   `connections.gem_tool_place` (`gem`, optional `workspace`) moves where the
@@ -76,11 +86,14 @@ accounts. Use the `connections` family for the person's own accounts:
   their own. They get an Uru notice with a link to connect. It gives no one
   access. One person asks another at most once a day for one app, and at
   most five times a day in all.
-- Every `connections` write except `connect`, `update`, `disconnect` and the
-  Gem tool ops (`gem_tool_*` and `gem_tools_switch`) adds a server your agents call, changes who may use an
+- Every `connections` write except `connect`, `update`, `disconnect`, the
+  workspace account ops (`workspace_account_*`) and the Gem tool ops
+  (`gem_tool_*` and `gem_tools_switch`) adds a server your agents call, changes who may use an
   account or what it may do, or asks a teammate in the person's name. In an
   agent run they answer `needs_person`: ask the person to do it in Uru. In an
-  Uru chat the Gem tool ops run after the person approves the card.
+  Uru chat the workspace account ops and the Gem tool ops run after the
+  person approves the card. A card shows only while the chat asks before
+  changes: on `needs_card`, ask the person to do it on Integrations.
 
 On the CLI: `uru connections <operation> --data '{...}'`. A space works for
 each underscore: `uru connections adoption answer --data '{...}'` runs

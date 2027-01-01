@@ -5,7 +5,7 @@
 - [Reads and changes](#reads-and-changes)
 - [CLI](#cli)
 - [Imports and retries](#imports-and-retries)
-- [Edit in Uru instead](#edit-in-uru-instead)
+- [Edit in Uru](#edit-in-uru)
 - [Lifecycle](#lifecycle)
 
 A Git-backed Gem has a workspace-authorized source binding. The provider's
@@ -56,8 +56,10 @@ where the command accepts it. `retry` and `cancel` both require `--import-id`;
 `retry` also takes the optional `--idempotency-key`. `cancel`, `mode` and
 `disconnect` also require `--yes`.
 
-Publish automatically starts off for a new import. Only a person turns it on,
-in the Source tab in Uru. From chat, MCP or the CLI, pass
+When a person imports a repository on the import screen, Publish automatically
+starts on: a push updates the Gem when its build is ready. An import by an agent
+starts with it off, and only a person turns it on, in the Source tab in Uru. From
+chat, MCP or the CLI, pass
 `automatic_publishing: false` to `git_source_import`; turning it on answers
 `git_automatic_publishing_person_only`. You may turn it off with
 `action=change_policy`.
@@ -110,23 +112,27 @@ syncs, and other in-place writes return the shared refusal for a bound Gem
 source. Use `git_source_copy` (CLI: `uru gems source copy`) when you need an
 unbound private Gem to edit.
 
-## Edit in Uru instead
+## Edit in Uru
 
-To edit the same Gem in Uru instead, its owner or a workspace admin can make
-it Uru only: `git_source_command` `action=change_mode` `source_mode=uru` with
-the current `expected_revision` (CLI: `uru gems source mode <gem> --to uru
---expected-revision N --yes`; app: Source, Settings, Make Uru only). Uru stops
-following the repository, and the Gem keeps its Versions, Shares and address.
-Every other Git command then answers `git_source_uru_only`. `source_mode=github`
-makes it read-only again, and the next import of the branch replaces the edits
-made in Uru (they stay in their saved Versions). Ask the person before either
-change; an editor who is not the owner or an admin gets
-`git_source_mode_owner_only`. `git_source_status` shows `binding.mode`
-(`github` or `uru`). The copy
-is made from the latest saved Version, never from a live GitHub read, so it
-still works after the branch is deleted or access is lost. It does not inherit
-credentials, resource grants, schedules, live Shares, or the Git binding; it
-records only which Gem, commit and Version it came from.
+The code of a Gem imported from GitHub is changed only in GitHub. Uru never
+writes to GitHub, and no operation lets this Gem be edited in Uru. To change
+it, commit in the repository and push: the push updates the Gem.
+
+To edit in Uru, make a separate Gem with `git_source_copy`. The original keeps
+following GitHub. The copy is made from the latest saved Version, never from a
+live GitHub read, so it still works after the branch is deleted or access is
+lost. It does not inherit credentials, resource grants, schedules, live Shares,
+or the Git binding; it records only which Gem, commit and Version it came from.
+
+A Gem that was switched to Uru only in the past shows `binding.mode` `uru` in
+`git_source_status`, and every other Git command answers `git_source_uru_only`.
+Its owner or a workspace admin can make it follow GitHub again:
+`git_source_command` `action=change_mode` `source_mode=github` with the current
+`expected_revision` (CLI: `uru gems source mode <gem> --to github
+--expected-revision N --yes`; app: Source, Settings, Follow GitHub). The next
+import of the branch then replaces the edits made in Uru, which stay in their
+saved Versions, so ask the person first. An editor who is not the owner or an
+admin gets `git_source_mode_owner_only`.
 
 ## Lifecycle
 

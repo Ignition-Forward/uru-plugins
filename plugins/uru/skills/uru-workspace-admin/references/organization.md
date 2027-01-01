@@ -11,8 +11,37 @@ rules. Only a member of that Organization can read them with a tool. The
 Organization is the Organization of the workspace, never of the person.
 
 To read them, call `organization_instructions` (CLI:
-`uru workspace organization_instructions`). No tool or CLI command
-can change them: give the person the `editPath` screen link from the answer.
+`uru workspace organization_instructions`). An Org Owner or Org Admin changes
+them with `organization` `op=instructions_set`: keep what is there, and send
+the whole new text with its `version_id`. A chat agent cannot: give the person
+the `editPath` screen link from the answer.
+
+## People, workspaces, rules, plan and limits
+
+`organization_query` reads and `organization` changes the Organization, for a
+signed-in person in their own AI app or the CLI (`uru organization <op>`). An
+agent in Uru chat gets `needs_person`, for reads too. Leave out
+`organization_id` for the Organization of the workspace, or take it from
+`op=list`.
+
+- People: `op=members` finds a person. `op=members_role_set`,
+  `op=members_remove` and `op=leave` answer a preview first. Before a removal,
+  read `op=member_workspaces` and offer `hand_over_plan` in each workspace.
+- Workspaces: `op=workspaces` finds them; `op=workspace_create`,
+  `workspace_join`, `workspace_people_add`, `workspace_owner_set`,
+  `workspace_archive` and `workspace_unarchive` change them.
+- Requests: `op=requests_list` reads them. A person says yes or no in
+  Settings > Organization > Workspaces.
+- Rules: `op=policies_get`, and `op=policies_set` for who can make workspaces,
+  how people join a new one, and people from outside.
+- Money: `op=plan_get` answers the plan, seats, storage, spending and limits,
+  `op=usage_by_person` what each person spent, and `op=limits_set` changes a
+  monthly limit. Paying and the card stay on Settings > Organization > Plan
+  and billing. `limits_set` works only when `plan_get` answers `limits`;
+  otherwise use `platform_settings` `op=limits_set`.
+
+A call with a preview changes nothing. Tell the person what it says, and send
+its `confirmation_token` only after they agree.
 
 ## Roll-up reads across workspaces
 
@@ -22,11 +51,13 @@ clients. They read it; they cannot change, manage or share it. Guests and
 external members of the reading workspace get nothing. The grant ends at once
 when either workspace leaves the Organization or the Dataset moves.
 
-Only a person in Uru makes or ends one: Settings > Organization > Workspaces >
-Shared for reading. The person must also be a Workspace Owner or Admin of the
-workspace that has the Dataset. No tool or CLI command can make,
-end or list them. If a person asks you to, give them that screen. In the
-reading workspace, read the Dataset by its id with the Dataset tools, as for
+The screen is Settings > Organization > Workspaces > Shared for reading. The
+person must also be a Workspace Owner or Admin of the workspace that has the
+Dataset. In their own AI app or the CLI, `organization_query`
+`op=dataset_reads_list` and `op=dataset_reads_options` read them, and
+`organization` `op=dataset_read_add` and `op=dataset_read_end` change them
+after a preview. From a chat, give the person the screen. In the reading
+workspace, read the Dataset by its id with the Dataset tools, as for
 a Dataset shared with you.
 
 ## End a client workspace

@@ -8,7 +8,7 @@ Use the current tool schema or exported types for exact request fields.
 - [Queries](#queries)
 - [Row changes and lost replies](#row-changes-and-lost-replies)
 - [History and restore](#history-and-restore)
-- [Long jobs and source refresh](#long-jobs-and-source-refresh)
+- [Long jobs](#long-jobs)
 - [Files](#files)
 - [SQL](#sql)
 - [Error recovery](#error-recovery)
@@ -26,6 +26,19 @@ list and keep each existing property ID. Tool rows from `dataset_query` keep
 the stable record UUID in `row_id` and customer values in `fields`. All customer
 names, including `id`, `row_id`, and `fields`, stay inside `fields`. Use
 `row_id` for updates, deletes, and restores.
+
+A property can change its type between `text`, `number`, `select`, `status`,
+`date`, `datetime`, `url`, `email` and `phone`: send the same property ID with
+the new `type`. Uru converts the value of each row in the same save, deleted
+rows too: `"12.50"` becomes the number 12.5, a number becomes its text, and a
+date becomes midnight UTC. A blank text becomes an empty
+value in a number or date property. When one value
+does not convert, for example `"twelve"` or `"1,200"` to a number, nothing
+changes, and the answer names the property and the number of rows. Fix those
+values, or add a new property. A `datetime` does not become a `date`, because
+its time would be lost. `dataset_history` keeps the values from before. Above
+about 30,000 rows the change can take too long; then nothing changes, and a new
+property is the way.
 
 Schema properties hold the user's business data. A row is one record. Its ID,
 row version, and system timestamps describe the record; they are not business
@@ -60,7 +73,7 @@ customer values.
 `{"fields":{"title":"Example"}}`. Omit `row_id` or set it to null to insert.
 Set `row_id` beside `fields` to the saved record UUID to update that
 row. Put all customer values in `fields`. `delete` and `restore` take `row_ids`;
-delete is a soft delete.
+delete is a soft delete. `undo` takes one `change_id` and no rows.
 
 The tool accepts up to 1,000 rows per write. Keep the request body under
 1 MB. It validates values before it starts a change. Date values use
@@ -105,6 +118,39 @@ current data.
 history list. A detail read rebuilds one saved state when requested. Check the
 entry's `restorable` field before you restore it.
 
+To see how one row changed, send its `row_id`. Each entry of the last 30 days
+gives who made the change and only the fields it changed, with the values
+`before` and `after` it. For a deleted row, only a person who can edit the
+Dataset gets entries. To set a value back, write the old value as a normal
+update. Pass `next_cursor` as `cursor` for older entries.
+
+To see what one change did, send its `change_id`: the `revision` of an entry
+in the list. For a table that a Gem made, the list gives a `change_id`. The
+answer has the rows of that change, each changed field with its value `before`
+and `after`, and the columns that it changed. For more rows, send
+`next_cursor` as `cursor` with the same `change_id`.
+
+`dataset_rows` `op: undo` with that `change_id` takes the change back in one
+save, up to 1,000 rows. An added row is deleted, a deleted row comes back, and
+a changed field gets its old value. What somebody changed later stays, and
+`skipped_rows` names each of those rows with a `reason`: `changedLater`,
+`deletedLater`, `restoredLater`, `columnDeleted` or `columnChanged`. Tell the
+person about them. `count` is the number of rows that went back. The undo is a
+change too: its own `change_id` in the answer undoes it. A change of columns
+has no undo. To bring a deleted column back with its values, use
+`dataset_manage` `op: update` and add the column with its old `propertyId` to
+`properties`. For an ordinary Dataset, `properties` is the whole list, so send
+the other columns too; for a table that a Gem made, send only this one.
+
+A table that a Gem made keeps 30 days. There, one save is one change, and one
+undo takes back at most 1,000 rows, 4 MiB of old values and 20,000 links. A
+row that another row links to since the change stays.
+
+The Uru API has the same calls (`GET /api/platform/datasets/{id}/changes`,
+`GET .../changes/{changeId}` and `POST .../changes/{changeId}/undo`). It also
+lists the deleted columns of a Dataset and brings one back with its values
+(`.../deleted-properties/{propertyId}/restore`).
+
 `dataset_restore` accepts an `idempotency_key` and either a `version_id` or the
 current dataset revision, current schema revision, and target revision. It
 returns a job ID. Use `dataset_job_get` to read that job. Restore adds a new
@@ -113,12 +159,16 @@ the revision before undoes it. A restore to a revision takes back a Dataset of
 at most 5,000 rows; a job that stops says why in its error message. If its
 reply is lost, repeat the same request with the same key.
 
-## Long jobs and source refresh
+A restore to a revision brings the rows back and leaves the columns as they
+are now, also when they changed after it. A renamed column is the same column.
+An old value is converted to the type that the column has now. A column that is
+newer than the revision keeps the value that each row has now, and a deleted
+column stays deleted. The job stops, and changes nothing, when a row would come
+back with a value that does not convert (`value_not_converted`) or without a
+value that is required now (`value_missing`). Its message names the column: give
+it the earlier type or make it optional, then restore again.
 
-`dataset_external_source_sync` needs a `dataset_id`, `idempotency_key`,
-`expected_dataset_revision`, and `expected_schema_revision`. Read both revisions
-with `dataset_get` first. The accepted response includes `commandId`, `jobId`,
-state, and a `replayed` flag.
+## Long jobs
 
 Use `jobId` as `job_id` with `dataset_job_get` or `dataset_job_cancel`.
 `commandId` is the command record ID. It is not the job ID. Job states include
@@ -126,15 +176,7 @@ Use `jobId` as `job_id` with `dataset_job_get` or `dataset_job_cancel`.
 `failed`, and `cancelled`. A cancel request may stay in `cancelRequested` until
 Uru confirms the stop.
 
-The refresh saves provider pages to a private snapshot, then publishes the full
-snapshot at completion. A failed or cancelled refresh leaves the last completed
-Dataset rows in place. It does not show partial provider pages.
-
-If the sync reply is lost, repeat the exact request with the same idempotency
-key and revisions. This returns the same command and job. To start a new refresh
-after a terminal failure, fix the source or connection, read current revisions,
-and use a new key. The current API has no separate job retry operation. A
-client timeout does not prove that a job stopped; keep its `jobId` and inspect
+A client timeout does not prove that a job stopped; keep its `jobId` and inspect
 its status before you start more work.
 
 ## Files

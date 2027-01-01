@@ -184,7 +184,14 @@ the Gem's Advanced tab, and with `gem_query` `storage_usage`,
 `storage_shared_list`, and `storage_shared_get`. They delete shared keys with
 `gem_control_plane` `storage_shared_delete` and `storage_shared_clear`. They
 list the files the Gem wrote with `gem_query` `output_files` and delete one with
-`gem_control_plane` `output_file_delete`. No
+`gem_control_plane` `output_file_delete`. A file that the live app or a person
+deleted stays in the Gem's trash for 30 days: list it with `gem_query`
+`deleted_files`, put it back with `gem_control_plane` `deleted_file_restore`, or
+delete it for good with `deleted_file_remove`. To take the whole app out of Uru,
+start `gem_control_plane` `app_export_start` and follow it with `gem_query`
+`app_export_get`: when it is ready, `download_url` gives one zip with the code,
+the tables, the people, the files and the settings, without secret values and
+passwords. `missing.txt` in the zip names what you may not read. No other
 operation reads a viewer's personal data. Uru stores the values in a shared
 Postgres table and derives their scope on the server; it does not create a
 database or table for each Gem.
